@@ -1,3 +1,9 @@
+const {
+  getTeacherById,
+  getStudentById,
+  getUserById,
+  updatePassword,
+} = require("../repository/auth.repository");
 const { getUserByEmail } = require("../repository/user.repository");
 
 const login = asyncHandler(async (req, res) => {
@@ -29,4 +35,34 @@ const login = asyncHandler(async (req, res) => {
   });
 });
 
-module.exports = { login };
+const userProfile = asyncHandler(async (req, res) => {
+  const {
+    id,
+    email,
+    role,
+    teacher_id: teacherId,
+    student_id: studentId,
+  } = req.user;
+  let profile = null;
+  if (teacherId) {
+    [[profile]] = await getTeacherById(teacherId);
+  } else if (studentId) {
+    [[profile]] = await getStudentById(studentId);
+  }
+  res.json({ user: { id, email, role }, profile });
+});
+
+const changePassword = asyncHandler(async (req, res) => {
+  const { current_password: current, new_password: next } = req.body;
+
+  const [[row]] = await getUserById(req.user.id);
+
+  if (!(await bcrypt.compare(current, row.password_hash))) {
+    throw new AppError("Current password is incorrect", 400);
+  }
+  await updatePassword(req.user.id);
+
+  res.json({ message: "Password changed" });
+});
+
+module.exports = { login, userProfile, changePassword };
