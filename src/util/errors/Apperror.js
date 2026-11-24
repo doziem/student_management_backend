@@ -1,12 +1,10 @@
 class AppError extends Error {
-  statusCode;
-  isOperational;
-
-  constructor(statusCode, message, isOperational) {
+  constructor(message, statusCode = 500) {
     super(message);
-    this.name = "AppError";
-    ((this.statusCode = statusCode), (this.isOperational = isOperational));
+    this.statusCode = statusCode;
+    this.isOperational = true;
+    Error.captureStackTrace(this, this.constructor);
   }
 }
 
-module.exports = { AppError };
+module.exports = AppError;
