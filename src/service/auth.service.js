@@ -1,3 +1,6 @@
+const bcrypt = require("bcryptjs");
+const jwt = require("jsonwebtoken");
+const { AppError } = require("../util");
 const {
   getTeacherById,
   getStudentById,
@@ -6,21 +9,22 @@ const {
 } = require("../repository/auth.repository");
 const { getUserByEmail } = require("../repository/user.repository");
 
-const login = asyncHandler(async (req, res) => {
+const login = async (req, res) => {
   const { email, password } = req.body;
 
   const [rows] = await getUserByEmail(email);
 
   const user = rows[0];
 
-  const valid = await bcrypt.compare(
-    password,
-    user ? user.password_hash : process.env.DUMMY_HASH,
-  );
-
-  if (!user || !valid) throw new AppError("Invalid email or password", 401);
+  if (!user || !(await bcrypt.compare(password, user.password_hash))) {
+    throw new AppError("Invalid email or password", 401);
+  }
   if (!user.is_active)
     throw new AppError("This account has been disabled", 403);
+
+  if (!process.env.JWT_SECRET) {
+    throw new AppError("Authentication is not configured", 500);
+  }
 
   const token = jwt.sign(
     { sub: user.id, role: user.role },
@@ -33,9 +37,9 @@ const login = asyncHandler(async (req, res) => {
     token,
     user: { id: user.id, email: user.email, role: user.role },
   });
-});
+};
 
-const userProfile = asyncHandler(async (req, res) => {
+const userProfile = async (req, res) => {
   const {
     id,
     email,
@@ -50,9 +54,9 @@ const userProfile = asyncHandler(async (req, res) => {
     [[profile]] = await getStudentById(studentId);
   }
   res.json({ user: { id, email, role }, profile });
-});
+};
 
-const changePassword = asyncHandler(async (req, res) => {
+const changePassword = async (req, res) => {
   const { current_password: current, new_password: next } = req.body;
 
   const [[row]] = await getUserById(req.user.id);
@@ -60,9 +64,10 @@ const changePassword = asyncHandler(async (req, res) => {
   if (!(await bcrypt.compare(current, row.password_hash))) {
     throw new AppError("Current password is incorrect", 400);
   }
-  await updatePassword(req.user.id);
+
+  await updatePassword(next, req.user.id);
 
   res.json({ message: "Password changed" });
-});
+};
 
 module.exports = { login, userProfile, changePassword };

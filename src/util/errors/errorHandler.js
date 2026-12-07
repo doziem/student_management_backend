@@ -1,4 +1,4 @@
-const { AppError } = require("./Apperror");
+const AppError = require("./Apperror");
 
 function errorHandler(err, _req, res, _next) {
   if (err instanceof AppError) {

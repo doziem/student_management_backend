@@ -61,3 +61,50 @@ CREATE TABLE IF NOT EXISTS subjects (
   created_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+-- Which subjects a class takes, and which teacher teaches each one.
+CREATE TABLE IF NOT EXISTS class_subjects (
+  id         INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  class_id   INT UNSIGNED NOT NULL,
+  subject_id INT UNSIGNED NOT NULL,
+  teacher_id INT UNSIGNED NULL,
+  UNIQUE KEY uq_class_subject (class_id, subject_id),
+  CONSTRAINT fk_cs_class   FOREIGN KEY (class_id)   REFERENCES classes(id)  ON DELETE CASCADE,
+  CONSTRAINT fk_cs_subject FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE CASCADE,
+  CONSTRAINT fk_cs_teacher FOREIGN KEY (teacher_id) REFERENCES teachers(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- A student's membership of a class (a student has one active enrollment per academic year).
+CREATE TABLE IF NOT EXISTS enrollments (
+  id          INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  student_id  INT UNSIGNED NOT NULL,
+  class_id    INT UNSIGNED NOT NULL,
+  status      ENUM('active','withdrawn','completed') NOT NULL DEFAULT 'active',
+  enrolled_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_student_class (student_id, class_id),
+  INDEX idx_enrollments_class (class_id),
+  CONSTRAINT fk_enr_student FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE,
+  CONSTRAINT fk_enr_class   FOREIGN KEY (class_id)   REFERENCES classes(id)  ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- One score per student, subject, term and exam type.
+CREATE TABLE IF NOT EXISTS results (
+  id            INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  enrollment_id INT UNSIGNED NOT NULL,
+  subject_id    INT UNSIGNED NOT NULL,
+  term          ENUM('first','second','third') NOT NULL,
+  exam_type     ENUM('assignment','test','exam') NOT NULL,
+  score         DECIMAL(5,2) NOT NULL,
+  max_score     DECIMAL(5,2) NOT NULL DEFAULT 100.00,
+  remarks       VARCHAR(255) NULL,
+  recorded_by   INT UNSIGNED NULL,
+  created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_result (enrollment_id, subject_id, term, exam_type),
+  INDEX idx_results_subject (subject_id),
+  CONSTRAINT chk_score CHECK (max_score > 0 AND score >= 0 AND score <= max_score),
+  CONSTRAINT fk_res_enrollment FOREIGN KEY (enrollment_id) REFERENCES enrollments(id) ON DELETE CASCADE,
+  CONSTRAINT fk_res_subject    FOREIGN KEY (subject_id)    REFERENCES subjects(id)    ON DELETE CASCADE,
+  CONSTRAINT fk_res_user       FOREIGN KEY (recorded_by)   REFERENCES users(id)       ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

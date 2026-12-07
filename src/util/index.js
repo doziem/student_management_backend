@@ -1,4 +1,4 @@
-const { AppError } = require("./errors/Apperror");
+const AppError = require("./errors/Apperror");
 const { errorHandler } = require("./errors/errorHandler");
 const httpLogger = require("./logger/httpLogger");
 const logger = require("./logger/logger");

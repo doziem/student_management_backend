@@ -53,6 +53,7 @@ services:
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:-student_pass}
       MYSQL_DATABASE: ${MYSQL_DATABASE:-student_management}
       PORT: ${PORT:-3000}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in your environment or .env file}
     ports:
       - "${PORT:-3000}:3000"
     networks:
@@ -63,4 +64,3 @@ volumes:
 
 networks:
   app-network:
-

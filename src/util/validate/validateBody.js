@@ -1,13 +1,14 @@
-const ZodBody = require("zod");
-const { AppError } = require("..");
-function validateBody() {
+const AppError = require("../errors/Apperror");
+
+function validateBody(schema) {
   return (req, _res, next) => {
-    const result = ZodBody.safeParse(req.body);
+    const result = schema.safeParse(req.body);
 
     if (!result.success) {
-      const message = result.error.issues.map((issue) => issue.message);
-
-      return next(new AppError(400, message));
+      const message = result.error.issues
+        .map((issue) => issue.message)
+        .join(", ");
+      return next(new AppError(message, 400));
     }
 
     req.body = result.data;

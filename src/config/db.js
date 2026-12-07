@@ -29,5 +29,4 @@ async function withTransaction(fn) {
   }
 }
 
-module.exports = pool;
-module.exports.withTransaction = withTransaction;
+module.exports = { pool, withTransaction };

@@ -1,0 +1,13 @@
+CREATE TABLE IF NOT EXISTS teachers (
+  id            INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  user_id       INT UNSIGNED NOT NULL UNIQUE,
+  staff_no      VARCHAR(30) NOT NULL UNIQUE,
+  first_name    VARCHAR(80) NOT NULL,
+  last_name     VARCHAR(80) NOT NULL,
+  phone         VARCHAR(30) NULL,
+  qualification VARCHAR(150) NULL,
+  created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_teachers_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  INDEX idx_teachers_name (last_name, first_name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
