@@ -6,10 +6,10 @@ services:
     container_name: student_management_db
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
-      MYSQL_DATABASE: ${MYSQL_DATABASE:-student_db}
-      MYSQL_USER: ${MYSQL_USER:-student_user}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-student_pass}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-student_management}
+      MYSQL_USER: ${MYSQL_USER:?}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?}
     ports:
       - "${MYSQL_PORT:-3306}:3306"
     volumes:
@@ -24,16 +24,16 @@ services:
       - app-network
 
   phpmyadmin:
-    image: phpmyadmin:latest
+    image: phpmyadmin:5.2.3
     container_name: student_management_phpmyadmin
     restart: unless-stopped
     depends_on:
       - mysql
     environment:
       PMA_HOST: mysql
-      PMA_USER: student_app
-      PMA_PASSWORD: appPassword123
-      PMA_DATABASE: student_management
+      PMA_USER: ${MYSQL_USER:?}
+      PMA_PASSWORD: ${MYSQL_PASSWORD:?}
+      PMA_DATABASE: ${MYSQL_DATABASE:-student_management}
     ports:
       - "8080:80"
     networks:
@@ -49,11 +49,11 @@ services:
       NODE_ENV: ${NODE_ENV:-production}
       MYSQL_HOST: mysql
       MYSQL_PORT: ${MYSQL_PORT:-3306}
-      MYSQL_USER: ${MYSQL_USER:-student_app}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-student_pass}
+      MYSQL_USER: ${MYSQL_USER:?}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?}
       MYSQL_DATABASE: ${MYSQL_DATABASE:-student_management}
       PORT: ${PORT:-3000}
-      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in your environment or .env file}
+      JWT_SECRET: ${JWT_SECRET:?}
     ports:
       - "${PORT:-3000}:3000"
     networks:

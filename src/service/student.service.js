@@ -1,33 +1,27 @@
-const { pool } = require("../config/db");
 const bcrypt = require("bcryptjs");
 const {
-  SELECT_STUDENT,
   insertStudentWithUser,
+  enrollStudent: enrollStudentRepository,
+  getStudentById,
 } = require("../repository/student.repository");
 const { AppError } = require("../util");
 
 const nullIfUndefined = (value) => value ?? null;
 
-const enrollStudent = async (req, res) => {
+const enrollStudent = async (req) => {
   const studentId = Number(req.params.studentId);
   if (!Number.isSafeInteger(studentId) || studentId < 1) {
     throw new AppError("Invalid student ID", 400);
   }
 
   try {
-    const [result] = await pool.execute(
-      "INSERT INTO enrollments (student_id, class_id) VALUES (?, ?)",
-      [studentId, req.body.class_id],
-    );
-
-    res.status(201).json({
-      enrollment: {
-        id: result.insertId,
-        student_id: studentId,
-        class_id: req.body.class_id,
-        status: "active",
-      },
-    });
+    const [result] = await enrollStudentRepository(studentId, req.body.class_id);
+    return {
+      id: result.insertId,
+      student_id: studentId,
+      class_id: req.body.class_id,
+      status: "active",
+    };
   } catch (error) {
     if (error.code === "ER_DUP_ENTRY") {
       throw new AppError("Student is already enrolled in this class", 409);
@@ -39,7 +33,7 @@ const enrollStudent = async (req, res) => {
   }
 };
 
-const createStudent = async (req, res) => {
+const createStudent = async (req) => {
   const reqBody = req.body;
   const passwordHash = await bcrypt.hash(reqBody.password, 12);
 
@@ -61,9 +55,9 @@ const createStudent = async (req, res) => {
     throw error;
   }
 
-  const [rows] = await pool.execute(`${SELECT_STUDENT} WHERE s.id = ?`, [id]);
+  const [rows] = await getStudentById(id);
 
-  res.status(201).json({ student: rows[0] });
+  return rows[0];
 };
 
 module.exports = { createStudent, enrollStudent };

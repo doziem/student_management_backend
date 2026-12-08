@@ -16,4 +16,19 @@ const loadUser = async (payload) => {
     [payload],
   );
 };
-module.exports = { getUserByEmail, loadUser };
+
+const getUserByEmailOnly = (email) =>
+  pool.execute("SELECT id FROM users WHERE email = ?", [email]);
+
+const createAdmin = (email, passwordHash) =>
+  pool.execute(
+    'INSERT INTO users (email, password_hash, role) VALUES (?, ?, "admin")',
+    [email, passwordHash],
+  );
+
+module.exports = {
+  getUserByEmail,
+  loadUser,
+  getUserByEmailOnly,
+  createAdmin,
+};

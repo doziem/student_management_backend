@@ -1,6 +1,10 @@
 require('dotenv').config();
 const bcrypt = require('bcryptjs');
 const { pool } = require('../config/db');
+const {
+  getUserByEmailOnly,
+  createAdmin,
+} = require('../repository/user.repository');
 
 (async () => {
   const { ADMIN_EMAIL, ADMIN_PASSWORD } = process.env;
@@ -10,14 +14,11 @@ const { pool } = require('../config/db');
   }
   const email = ADMIN_EMAIL.trim().toLowerCase();
   try {
-    const [rows] = await pool.execute('SELECT id FROM users WHERE email = ?', [email]);
+    const [rows] = await getUserByEmailOnly(email);
     if (rows.length) {
       console.log(`Admin already exists: ${email}`);
     } else {
-      await pool.execute('INSERT INTO users (email, password_hash, role) VALUES (?, ?, "admin")', [
-        email,
-        await bcrypt.hash(ADMIN_PASSWORD, 12),
-      ]);
+      await createAdmin(email, await bcrypt.hash(ADMIN_PASSWORD, 12));
       console.log(`Created admin: ${email}`);
     }
   } catch (err) {

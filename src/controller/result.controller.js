@@ -1,0 +1,28 @@
+const resultService = require("../service/result.service");
+
+const getResults = async (_req, res) => {
+    const results = await resultService.getResults();
+    res.json({ results });
+};
+
+const getResult = async (req, res) => {
+    const result = await resultService.getResult(req);
+    res.json({ result });
+};
+
+const createResult = async (req, res) => {
+    const result = await resultService.createResult(req);
+    res.status(201).json({ result });
+};
+
+const updateResult = async (req, res) => {
+    const result = await resultService.updateResult(req);
+    res.json({ result });
+};
+
+const deleteResult = async (req, res) => {
+    await resultService.deleteResult(req);
+    res.status(204).send();
+};
+
+module.exports = { getResults, getResult, createResult, updateResult, deleteResult };

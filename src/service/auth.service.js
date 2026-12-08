@@ -9,7 +9,7 @@ const {
 } = require("../repository/auth.repository");
 const { getUserByEmail } = require("../repository/user.repository");
 
-const login = async (req, res) => {
+const login = async (req) => {
   const { email, password } = req.body;
 
   const [rows] = await getUserByEmail(email);
@@ -33,13 +33,13 @@ const login = async (req, res) => {
       expiresIn: process.env.JWT_EXPIRES_IN || "8h",
     },
   );
-  res.json({
+  return {
     token,
     user: { id: user.id, email: user.email, role: user.role },
-  });
+  };
 };
 
-const userProfile = async (req, res) => {
+const userProfile = async (req) => {
   const {
     id,
     email,
@@ -53,10 +53,10 @@ const userProfile = async (req, res) => {
   } else if (studentId) {
     [[profile]] = await getStudentById(studentId);
   }
-  res.json({ user: { id, email, role }, profile });
+  return { user: { id, email, role }, profile };
 };
 
-const changePassword = async (req, res) => {
+const changePassword = async (req) => {
   const { current_password: current, new_password: next } = req.body;
 
   const [[row]] = await getUserById(req.user.id);
@@ -67,7 +67,7 @@ const changePassword = async (req, res) => {
 
   await updatePassword(next, req.user.id);
 
-  res.json({ message: "Password changed" });
+  return { message: "Password changed" };
 };
 
 module.exports = { login, userProfile, changePassword };

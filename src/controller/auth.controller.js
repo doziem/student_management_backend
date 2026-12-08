@@ -1,13 +1,30 @@
 const { createStudent } = require("../service/student.service");
 const { createTeacher } = require("../service/teacher.service");
-const { login } = require("../service/auth.service");
+const authService = require("../service/auth.service");
 
 const register = async (req, res) => {
   if (req.body.role === "teacher") {
-    return createTeacher(req, res);
+    const teacher = await createTeacher(req);
+    return res.status(201).json({ teacher });
   }
 
-  return createStudent(req, res);
+  const student = await createStudent(req);
+  return res.status(201).json({ student });
 };
 
-module.exports = { register, login };
+const login = async (req, res) => {
+  const data = await authService.login(req);
+  res.json(data);
+};
+
+const userProfile = async (req, res) => {
+  const data = await authService.userProfile(req);
+  res.json(data);
+};
+
+const changePassword = async (req, res) => {
+  const data = await authService.changePassword(req);
+  res.json(data);
+};
+
+module.exports = { register, login, userProfile, changePassword };

@@ -1,5 +1,5 @@
 const { Router } = require("express");
-const { enrollStudent } = require("../service/student.service");
+const { enrollStudent } = require("../controller/student.controller");
 const { enrollmentSchema } = require("../model/register.schema");
 const { authenticate, authorize } = require("../middleware/auth.middleware");
 const { validateBody } = require("../util");

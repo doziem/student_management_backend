@@ -1,10 +1,13 @@
+require("./config/env").loadEnv();
+
 const express = require("express");
 const { successResponse } = require("./util");
 
-require("dotenv").config();
-
 const authRoutes = require("./routes/auth.routes");
 const studentRoutes = require("./routes/student.routes");
+const subjectRoutes = require("./routes/subject.routes");
+const classRoutes = require("./routes/class.routes");
+const resultRoutes = require("./routes/result.routes");
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
@@ -12,6 +15,9 @@ const PORT = Number(process.env.PORT || 3000);
 app.use(express.json());
 app.use("/auth", authRoutes);
 app.use("/students", studentRoutes);
+app.use("/subjects", subjectRoutes);
+app.use("/classes", classRoutes);
+app.use("/results", resultRoutes);
 
 app.get("/health", (_request, response) => {
   successResponse(response, "Student management backend is running.");

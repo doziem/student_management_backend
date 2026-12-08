@@ -1,4 +1,4 @@
-const { withTransaction } = require("../config/db");
+const { pool, withTransaction } = require("../config/db");
 
 const SELECT_STUDENT = `
   SELECT s.id, s.user_id, s.admission_no, s.first_name, s.last_name, s.gender, s.date_of_birth,
@@ -45,4 +45,18 @@ const insertStudentWithUser = async ({
     return student.insertId;
   });
 
-module.exports = { SELECT_STUDENT, insertStudentWithUser };
+const enrollStudent = (studentId, classId) =>
+  pool.execute(
+    "INSERT INTO enrollments (student_id, class_id) VALUES (?, ?)",
+    [studentId, classId],
+  );
+
+const getStudentById = (id) =>
+  pool.execute(`${SELECT_STUDENT} WHERE s.id = ?`, [id]);
+
+module.exports = {
+  SELECT_STUDENT,
+  insertStudentWithUser,
+  enrollStudent,
+  getStudentById,
+};
