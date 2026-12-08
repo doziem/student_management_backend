@@ -47,6 +47,7 @@ const createTeacherResult = (values, teacherId) =>
         `INSERT INTO results (enrollment_id, subject_id, term, exam_type, score, max_score, remarks, recorded_by)
          SELECT e.id, cs.subject_id, ?, ?, ?, ?, ?, ?
          FROM enrollments e JOIN class_subjects cs ON cs.class_id = e.class_id
+         JOIN student_subjects ss ON ss.enrollment_id = e.id AND ss.subject_id = cs.subject_id AND ss.term = cs.term
          WHERE e.id = ? AND cs.subject_id = ? AND cs.term = ? AND cs.teacher_id = ?`,
         [values.term, values.examType, values.score, values.maxScore, values.remarks,
             values.recordedBy, values.enrollmentId, values.subjectId, values.term, teacherId],
@@ -62,6 +63,8 @@ const updateTeacherResult = (id, values, teacherId) =>
          JOIN enrollments target ON target.id = ?
          JOIN class_subjects target_assignment ON target_assignment.class_id = target.class_id
              AND target_assignment.subject_id = ? AND target_assignment.term = ? AND target_assignment.teacher_id = ?
+         JOIN student_subjects target_subject ON target_subject.enrollment_id = target.id
+             AND target_subject.subject_id = target_assignment.subject_id AND target_subject.term = target_assignment.term
          SET r.enrollment_id = ?, r.subject_id = ?, r.term = ?, r.exam_type = ?,
              r.score = ?, r.max_score = ?, r.remarks = ?, r.recorded_by = ?
          WHERE r.id = ?`,
@@ -83,17 +86,19 @@ const createResult = ({
     pool.execute(
         `INSERT INTO results
             (enrollment_id, subject_id, term, exam_type, score, max_score, remarks, recorded_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        [enrollmentId, subjectId, term, examType, score, maxScore, remarks, recordedBy],
+         SELECT enrollment_id, subject_id, term, ?, ?, ?, ?, ?
+         FROM student_subjects WHERE enrollment_id = ? AND subject_id = ? AND term = ?`,
+        [examType, score, maxScore, remarks, recordedBy, enrollmentId, subjectId, term],
     );
 
 const updateResult = (id,
     { enrollmentId, subjectId, term, examType, score, maxScore, remarks, recordedBy },
 ) => pool.execute(
-        `UPDATE results SET
-            enrollment_id = ?, subject_id = ?, term = ?, exam_type = ?,
-            score = ?, max_score = ?, remarks = ?, recorded_by = ?
-         WHERE id = ?`,
+        `UPDATE results r
+         JOIN student_subjects ss ON ss.enrollment_id = ? AND ss.subject_id = ? AND ss.term = ?
+         SET r.enrollment_id = ss.enrollment_id, r.subject_id = ss.subject_id, r.term = ss.term,
+            r.exam_type = ?, r.score = ?, r.max_score = ?, r.remarks = ?, r.recorded_by = ?
+         WHERE r.id = ?`,
         [
             enrollmentId,
             subjectId,

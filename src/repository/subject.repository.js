@@ -23,9 +23,9 @@ const getVisibleSubjects = (user, id, term) => {
             : "1 = 1";
         if (term) params.push(term);
     } else if (user.role === "student") {
-        access = `EXISTS (SELECT 1 FROM class_subjects cs
-            JOIN enrollments e ON e.class_id = cs.class_id
-            WHERE cs.subject_id = s.id AND e.student_id = ?${term ? " AND cs.term = ?" : ""})`;
+        access = `EXISTS (SELECT 1 FROM student_subjects ss
+            JOIN enrollments e ON e.id = ss.enrollment_id
+            WHERE ss.subject_id = s.id AND e.student_id = ?${term ? " AND ss.term = ?" : ""})`;
         params.push(user.student_id);
         if (term) params.push(term);
     } else if (user.role === "teacher") {

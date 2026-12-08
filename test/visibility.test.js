@@ -56,21 +56,36 @@ before(async () => {
       INSERT INTO enrollments (id, student_id, class_id, status) VALUES
         (1, 1, 1, 'completed'), (2, 2, 2, 'active');
       INSERT INTO results (id, enrollment_id, subject_id, term, exam_type, score, max_score) VALUES
-        (1, 1, 1, 'first', 'exam', 80, 100), (2, 2, 2, 'first', 'exam', 90, 100);
+        (1, 1, 1, 'first', 'exam', 80, 100), (2, 2, 2, 'first', 'exam', 90, 100),
+        (3, 1, 2, 'third', 'exam', 70, 100);
     `);
     for (const name of [
       "009_add_class_subject_term.sql",
       "010_drop_class_subject_unique.sql",
       "011_copy_class_subject_terms.sql",
+      "012_add_subject_term.sql",
+      "013_create_student_subjects.sql",
+      "014_preserve_student_subjects.sql",
     ]) {
       await setup.query(fs.readFileSync(path.join(migrations, name), "utf8"));
     }
+    await setup.query(fs.readFileSync(path.join(migrations, "014_preserve_student_subjects.sql"), "utf8"));
     const [migrated] = await setup.query(
       "SELECT term, teacher_id FROM class_subjects WHERE class_id = 1 AND subject_id = 1 ORDER BY term",
     );
     assert.deepEqual(migrated.map((row) => [row.term, row.teacher_id]), [
       ["first", 1], ["second", 1], ["third", 1],
     ]);
+    const [subjects] = await setup.query(
+      "SELECT term FROM student_subjects WHERE enrollment_id = 1 AND subject_id = 1 ORDER BY term",
+    );
+    assert.deepEqual(subjects.map((row) => row.term), ["first", "second", "third"]);
+    const [historical] = await setup.query(
+      "SELECT term FROM student_subjects WHERE enrollment_id = 1 AND subject_id = 2",
+    );
+    assert.deepEqual(historical.map((row) => row.term), ["third"]);
+    await setup.query("DELETE FROM results WHERE id = 3");
+    await setup.query("DELETE FROM student_subjects WHERE enrollment_id = 1 AND subject_id = 2");
   } finally {
     await setup.end();
   }
@@ -82,6 +97,7 @@ before(async () => {
   app.use("/subjects", require("../src/routes/subject.routes"));
   app.use("/results", require("../src/routes/result.routes"));
   app.use("/teachers", require("../src/routes/teacher.routes"));
+  app.use("/students", require("../src/routes/student.routes"));
   app.use(require("../src/util").errorHandler);
   pool = require("../src/config/db").pool;
   server = await new Promise((resolve) => {
@@ -166,4 +182,45 @@ test("term filters and teacher result permissions follow each term's assignment"
   assert.equal((await api("teacher2", "/results/1", {
     method: "PUT", body: JSON.stringify({ ...body, term: "second" }),
   })).status, 404);
+});
+
+test("admins enroll students in classes and individual subjects with term boundaries", { skip: !port }, async () => {
+  await pool.query(`INSERT INTO users (id, email, password_hash, role) VALUES (7, 'student3@test.invalid', 'x', 'student')`);
+  await pool.query(`INSERT INTO students (id, user_id, admission_no, first_name, last_name) VALUES (3, 7, 'S3', 'Student', 'Three')`);
+  await pool.query(`INSERT INTO classes (id, name, academic_year) VALUES (3, 'C', '2026/2027')`);
+  tokens.student3 = jwt.sign({ sub: 7 }, process.env.JWT_SECRET);
+  const post = (body) => ({ method: "POST", body: JSON.stringify(body) });
+
+  assert.equal((await api("student3", "/students")).status, 403);
+  assert.equal((await api("student3", "/students/3/enrollments", post({ class_id: 1 }))).status, 403);
+  assert.deepEqual((await api("student3", "/subjects")).body.subjects, []);
+  const concurrent = await Promise.all([
+    api("admin", "/students/3/enrollments", post({ class_id: 1 })),
+    api("admin", "/students/3/enrollments", post({ class_id: 2 })),
+  ]);
+  assert.deepEqual(concurrent.map((r) => r.status).sort(), [201, 409]);
+  const created = concurrent.find((r) => r.status === 201).body.enrollment;
+  assert.equal((await api("admin", "/students/3/enrollments", post({ class_id: 3 }))).status, 201);
+  assert.equal((await api("admin", "/classes/3", {
+    method: "PUT", body: JSON.stringify({ name: "C", academic_year: "2025/2026", form_teacher_id: null }),
+  })).status, 409);
+
+  const subjectId = created.class_id === 1 ? 1 : 2;
+  const endpoint = `/students/3/enrollments/${created.id}/subjects`;
+  const result = { enrollment_id: created.id, subject_id: subjectId, term: "first", exam_type: "test", score: 50, max_score: 100 };
+  assert.equal((await api("admin", "/results", post(result))).status, 404);
+  assert.equal((await api("teacher2", "/results", post(result))).status, 404);
+  assert.equal((await api("admin", endpoint, post({ subject_id: subjectId === 1 ? 2 : 1, term: "first" }))).status, 404);
+  assert.equal((await api("admin", `/students/2/enrollments/${created.id}/subjects`, post({ subject_id: subjectId, term: "first" }))).status, 404);
+  assert.equal((await api("student3", endpoint, post({ subject_id: subjectId, term: "first" }))).status, 403);
+  assert.equal((await api("admin", endpoint, post({ subject_id: subjectId, term: "first" }))).status, 204);
+  assert.equal((await api("admin", endpoint, post({ subject_id: subjectId, term: "first" }))).status, 409);
+  assert.deepEqual((await api("student3", "/subjects?term=first")).body.subjects.map((s) => s.id), [subjectId]);
+  assert.deepEqual((await api("student3", "/subjects?term=second")).body.subjects, []);
+  assert.equal((await api("teacher2", "/results", post(result))).status, 201);
+  assert.equal((await api("teacher2", "/results", post({ ...result, term: "second" }))).status, 404);
+  assert.deepEqual((await api("admin", endpoint)).body.subjects.map((s) => [s.subject_id, s.term]), [[subjectId, "first"]]);
+  await pool.execute("UPDATE enrollments SET status = 'completed' WHERE id = ?", [created.id]);
+  assert.equal((await api("admin", endpoint, post({ subject_id: subjectId, term: "second" }))).status, 404);
+  assert.deepEqual((await api("student3", "/subjects?term=first")).body.subjects.map((s) => s.id), [subjectId]);
 });

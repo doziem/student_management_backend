@@ -40,6 +40,22 @@ Each subject also has its own `term` (`first`, `second` or `third`), required
 in the `POST /subjects` and `PUT /subjects/:id` bodies and returned by every
 subject endpoint. Existing subjects default to `first` after migration 012.
 
+Admins can list active students with `GET /students`, list or create class
+enrollments at `/students/:studentId/enrollments`, and list or add subject
+enrollments at `/students/:studentId/enrollments/:enrollmentId/subjects`.
+Class enrollment takes `{"class_id": 1}`; subject enrollment takes
+`{"subject_id": 1, "term": "first"}`. Subject enrollment requires an active
+class enrollment and a matching class-subject assignment for the term. Students
+may have only one active class per academic year. A class's academic year cannot
+be changed while it has active enrollments.
+
+Students see only individually enrolled subjects. The migration preserves
+existing access by enrolling students in their existing class assignments and
+any subjects and terms represented by historical results. New results require
+the student to be enrolled in the subject and term. Existing conflicting active
+class enrollments are not altered; resolve them before adding another class for
+the same student and year.
+
 Run the new migrations before deploying the updated application. They preserve
 each existing class-subject-teacher assignment in all three terms. The updated
 assignment API requires a term, so deploy matching frontend and backend versions.

@@ -3,16 +3,53 @@ const {
   insertStudentWithUser,
   enrollStudent: enrollStudentRepository,
   getStudentById,
+  getStudents: getStudentsRepository,
+  getEnrollments: getEnrollmentsRepository,
+  getEnrollment,
+  getStudentSubjects: getStudentSubjectsRepository,
+  enrollSubject: enrollSubjectRepository,
 } = require("../repository/student.repository");
 const { AppError } = require("../util");
 
 const nullIfUndefined = (value) => value ?? null;
 
-const enrollStudent = async (req) => {
-  const studentId = Number(req.params.studentId);
-  if (!Number.isSafeInteger(studentId) || studentId < 1) {
-    throw new AppError("Invalid student ID", 400);
+const positiveId = (value, label) => {
+  const id = Number(value);
+  if (!Number.isSafeInteger(id) || id < 1) throw new AppError(`Invalid ${label} ID`, 400);
+  return id;
+};
+
+const getStudents = async () => (await getStudentsRepository())[0];
+
+const getEnrollments = async (req) => {
+  const studentId = positiveId(req.params.studentId, "student");
+  const [students] = await getStudentById(studentId);
+  if (!students.length) throw new AppError("Student not found", 404);
+  return (await getEnrollmentsRepository(studentId))[0];
+};
+
+const getStudentSubjects = async (req) => {
+  const studentId = positiveId(req.params.studentId, "student");
+  const enrollmentId = positiveId(req.params.enrollmentId, "enrollment");
+  const [enrollments] = await getEnrollment(studentId, enrollmentId);
+  if (!enrollments.length) throw new AppError("Enrollment not found", 404);
+  return (await getStudentSubjectsRepository(enrollmentId))[0];
+};
+
+const enrollSubject = async (req) => {
+  const studentId = positiveId(req.params.studentId, "student");
+  const enrollmentId = positiveId(req.params.enrollmentId, "enrollment");
+  try {
+    const [result] = await enrollSubjectRepository(studentId, enrollmentId, req.body.subject_id, req.body.term);
+    if (!result.affectedRows) throw new AppError("Active enrollment or class subject for this term not found", 404);
+  } catch (error) {
+    if (error.code === "ER_DUP_ENTRY") throw new AppError("Student is already enrolled in this subject for this term", 409);
+    throw error;
   }
+};
+
+const enrollStudent = async (req) => {
+  const studentId = positiveId(req.params.studentId, "student");
 
   try {
     const [result] = await enrollStudentRepository(studentId, req.body.class_id);
@@ -60,4 +97,4 @@ const createStudent = async (req) => {
   return rows[0];
 };
 
-module.exports = { createStudent, enrollStudent };
+module.exports = { createStudent, enrollStudent, getStudents, getEnrollments, getStudentSubjects, enrollSubject };

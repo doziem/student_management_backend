@@ -1,6 +1,10 @@
 const {
   createStudent: createStudentService,
   enrollStudent: enrollStudentService,
+  getStudents: getStudentsService,
+  getEnrollments: getEnrollmentsService,
+  getStudentSubjects: getStudentSubjectsService,
+  enrollSubject: enrollSubjectService,
 } = require("../service/student.service");
 
 const createStudent = async (req, res) => {
@@ -13,4 +17,12 @@ const enrollStudent = async (req, res) => {
   res.status(201).json({ enrollment });
 };
 
-module.exports = { createStudent, enrollStudent };
+const getStudents = async (req, res) => res.json({ students: await getStudentsService(req) });
+const getEnrollments = async (req, res) => res.json({ enrollments: await getEnrollmentsService(req) });
+const getStudentSubjects = async (req, res) => res.json({ subjects: await getStudentSubjectsService(req) });
+const enrollSubject = async (req, res) => {
+  await enrollSubjectService(req);
+  res.status(204).end();
+};
+
+module.exports = { createStudent, enrollStudent, getStudents, getEnrollments, getStudentSubjects, enrollSubject };

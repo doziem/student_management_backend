@@ -1,4 +1,5 @@
 const { pool, withTransaction } = require("../config/db");
+const { AppError } = require("../util");
 
 const SELECT_STUDENT = `
   SELECT s.id, s.user_id, s.admission_no, s.first_name, s.last_name, s.gender, s.date_of_birth,
@@ -45,11 +46,44 @@ const insertStudentWithUser = async ({
     return student.insertId;
   });
 
-const enrollStudent = (studentId, classId) =>
-  pool.execute(
-    "INSERT INTO enrollments (student_id, class_id) VALUES (?, ?)",
-    [studentId, classId],
+const getStudents = () =>
+  pool.execute(`SELECT s.id, s.admission_no, s.first_name, s.last_name
+    FROM students s JOIN users u ON u.id = s.user_id
+    WHERE u.is_active = 1 ORDER BY s.last_name, s.first_name, s.id`);
+
+const getEnrollments = (studentId) =>
+  pool.execute(`SELECT e.id, e.student_id, e.class_id, e.status, c.name AS class_name, c.academic_year
+    FROM enrollments e JOIN classes c ON c.id = e.class_id
+    WHERE e.student_id = ? ORDER BY c.academic_year DESC, c.name`, [studentId]);
+
+const enrollStudent = (studentId, classId) => withTransaction(async (conn) => {
+  const [classes] = await conn.execute("SELECT id, academic_year FROM classes WHERE id = ? FOR UPDATE", [classId]);
+  if (!classes.length) throw new AppError("Class not found", 404);
+  const [students] = await conn.execute("SELECT id FROM students WHERE id = ? FOR UPDATE", [studentId]);
+  if (!students.length) throw new AppError("Student not found", 404);
+  const [active] = await conn.execute(
+    `SELECT e.id FROM enrollments e JOIN classes c ON c.id = e.class_id
+     WHERE e.student_id = ? AND e.status = 'active' AND c.academic_year = ? FOR UPDATE`,
+    [studentId, classes[0].academic_year],
   );
+  if (active.length) throw new AppError("Student already has an active class for this academic year", 409);
+  return conn.execute("INSERT INTO enrollments (student_id, class_id) VALUES (?, ?)", [studentId, classId]);
+});
+
+const getEnrollment = (studentId, enrollmentId) =>
+  pool.execute("SELECT id, class_id, status FROM enrollments WHERE id = ? AND student_id = ?", [enrollmentId, studentId]);
+
+const getStudentSubjects = (enrollmentId) =>
+  pool.execute(`SELECT ss.subject_id, ss.term, s.name AS subject_name, s.code AS subject_code
+    FROM student_subjects ss JOIN subjects s ON s.id = ss.subject_id
+    WHERE ss.enrollment_id = ? ORDER BY FIELD(ss.term, 'first', 'second', 'third'), s.name`, [enrollmentId]);
+
+const enrollSubject = (studentId, enrollmentId, subjectId, term) =>
+  pool.execute(`INSERT INTO student_subjects (enrollment_id, subject_id, term)
+    SELECT e.id, cs.subject_id, cs.term FROM enrollments e
+    JOIN class_subjects cs ON cs.class_id = e.class_id
+    WHERE e.id = ? AND e.student_id = ? AND e.status = 'active'
+      AND cs.subject_id = ? AND cs.term = ?`, [enrollmentId, studentId, subjectId, term]);
 
 const getStudentById = (id) =>
   pool.execute(`${SELECT_STUDENT} WHERE s.id = ?`, [id]);
@@ -57,6 +91,11 @@ const getStudentById = (id) =>
 module.exports = {
   SELECT_STUDENT,
   insertStudentWithUser,
+  getStudents,
+  getEnrollments,
   enrollStudent,
+  getEnrollment,
+  getStudentSubjects,
+  enrollSubject,
   getStudentById,
 };

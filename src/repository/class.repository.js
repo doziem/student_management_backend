@@ -1,4 +1,5 @@
-const { pool } = require("../config/db");
+const { pool, withTransaction } = require("../config/db");
+const { AppError } = require("../util");
 
 const CLASS_COLUMNS =
     "id, name, academic_year, form_teacher_id, created_at, updated_at";
@@ -45,10 +46,19 @@ const createClass = (name, academicYear, formTeacherId) =>
     );
 
 const updateClass = (id, name, academicYear, formTeacherId) =>
-    pool.execute(
-        "UPDATE classes SET name = ?, academic_year = ?, form_teacher_id = ? WHERE id = ?",
-        [name, academicYear, formTeacherId, id],
-    );
+    withTransaction(async (conn) => {
+        const [classes] = await conn.execute("SELECT academic_year FROM classes WHERE id = ? FOR UPDATE", [id]);
+        if (classes.length && classes[0].academic_year !== academicYear) {
+            const [active] = await conn.execute(
+                "SELECT id FROM enrollments WHERE class_id = ? AND status = 'active' LIMIT 1 FOR UPDATE", [id],
+            );
+            if (active.length) throw new AppError("Cannot change the academic year of a class with active enrollments", 409);
+        }
+        return conn.execute(
+            "UPDATE classes SET name = ?, academic_year = ?, form_teacher_id = ? WHERE id = ?",
+            [name, academicYear, formTeacherId, id],
+        );
+    });
 
 const deleteClass = (id) =>
     pool.execute("DELETE FROM classes WHERE id = ?", [id]);
