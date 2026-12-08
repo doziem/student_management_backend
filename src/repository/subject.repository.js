@@ -14,6 +14,31 @@ const getSubjectById = (id) =>
         [id],
     );
 
+const getVisibleSubjects = (user, id) => {
+    const params = [];
+    let access;
+    if (user.role === "admin") {
+        access = "1 = 1";
+    } else if (user.role === "student") {
+        access = `EXISTS (SELECT 1 FROM class_subjects cs
+            JOIN enrollments e ON e.class_id = cs.class_id
+            WHERE cs.subject_id = s.id AND e.student_id = ?)`;
+        params.push(user.student_id);
+    } else if (user.role === "teacher") {
+        access = "EXISTS (SELECT 1 FROM class_subjects cs WHERE cs.subject_id = s.id AND cs.teacher_id = ?)";
+        params.push(user.teacher_id);
+    } else {
+        throw new Error("Unsupported user role");
+    }
+    if (id !== undefined) params.push(id);
+    return pool.execute(
+        `SELECT s.id, s.name, s.code, s.created_at, s.updated_at
+         FROM subjects s WHERE ${access}${id !== undefined ? " AND s.id = ?" : ""}
+         ORDER BY s.name`,
+        params,
+    );
+};
+
 const createSubject = (name, code) =>
     pool.execute(
         "INSERT INTO subjects (name, code) VALUES (?, ?)",
@@ -32,6 +57,7 @@ const deleteSubject = (id) =>
 module.exports = {
     getSubjects,
     getSubjectById,
+    getVisibleSubjects,
     createSubject,
     updateSubject,
     deleteSubject,

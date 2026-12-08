@@ -31,8 +31,14 @@ const insertTeacherWithUser = ({
 const getTeacherById = (id) =>
   pool.execute(`${SELECT_TEACHER} WHERE t.id = ?`, [id]);
 
+const getTeachers = () =>
+  pool.execute(
+    `${SELECT_TEACHER} WHERE u.is_active = 1 ORDER BY t.last_name, t.first_name, t.id`,
+  );
+
 module.exports = {
   SELECT_TEACHER,
   insertTeacherWithUser,
   getTeacherById,
+  getTeachers,
 };

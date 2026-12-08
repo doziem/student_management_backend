@@ -1,8 +1,8 @@
 const { AppError } = require("../util");
 const classRepository = require("../repository/class.repository");
 
-const getClasses = async () => {
-    const [rows] = await classRepository.getClasses();
+const getClasses = async (req) => {
+    const [rows] = await classRepository.getVisibleClasses(req.user);
     return rows;
 };
 
@@ -12,7 +12,7 @@ const getClass = async (req) => {
         throw new AppError("Invalid class ID", 400);
     }
 
-    const [rows] = await classRepository.getClassById(id);
+    const [rows] = await classRepository.getVisibleClasses(req.user, id);
     if (!rows[0]) throw new AppError("Class not found", 404);
     return rows[0];
 };
@@ -76,4 +76,31 @@ const deleteClass = async (req) => {
     return null;
 };
 
-module.exports = { getClasses, getClass, createClass, updateClass, deleteClass };
+const getClassSubjects = async (req) => {
+    const classData = await getClass(req);
+    const [rows] = await classRepository.getClassSubjects(classData.id);
+    return rows;
+};
+
+const assignSubject = async (req) => {
+    const classId = Number(req.params.id);
+    const subjectId = Number(req.params.subjectId);
+    if (!Number.isSafeInteger(classId) || classId < 1 ||
+        !Number.isSafeInteger(subjectId) || subjectId < 1) {
+        throw new AppError("Invalid class or subject ID", 400);
+    }
+
+    try {
+        await classRepository.assignSubject(classId, subjectId, req.body.teacher_id);
+    } catch (error) {
+        if (error.code === "ER_NO_REFERENCED_ROW_2") {
+            throw new AppError("Class, subject, or teacher not found", 404);
+        }
+        throw error;
+    }
+};
+
+module.exports = {
+    getClasses, getClass, createClass, updateClass, deleteClass,
+    getClassSubjects, assignSubject,
+};

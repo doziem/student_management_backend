@@ -17,3 +17,17 @@ npm run migrate
 ```
 
 The migration runner records applied files in `schema_migrations` and skips them on subsequent runs.
+
+## Classes, subjects and results
+
+Authenticated admins can read all classes, subjects and results. Students can
+read their own enrollments' classes, subjects and results, including completed
+and withdrawn enrollments. Teachers can read classes where they are the form
+teacher or teach a subject, their assigned subjects, and results for subjects
+they teach in those classes. Individual-record endpoints enforce the same
+visibility rules. Teachers may create and update results only for their assigned
+class-subject pairs; only admins can delete results.
+
+When using Docker, rebuild and recreate the app service after backend changes:
+`docker compose up -d --build app`. The frontend must use this backend version
+for role-scoped access.

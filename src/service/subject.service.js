@@ -1,8 +1,8 @@
 const { AppError } = require("../util");
 const subjectRepository = require("../repository/subject.repository");
 
-const getSubjects = async () => {
-    const [rows] = await subjectRepository.getSubjects();
+const getSubjects = async (req) => {
+    const [rows] = await subjectRepository.getVisibleSubjects(req.user);
     return rows;
 };
 
@@ -12,7 +12,7 @@ const getSubject = async (req) => {
         throw new AppError("Invalid subject ID", 400);
     }
 
-    const [rows] = await subjectRepository.getSubjectById(id);
+    const [rows] = await subjectRepository.getVisibleSubjects(req.user, id);
     if (!rows[0]) throw new AppError("Subject not found", 404);
     return rows[0];
 };

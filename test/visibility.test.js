@@ -1,0 +1,115 @@
+const { before, after, test } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const mysql = require("mysql2/promise");
+const jwt = require("jsonwebtoken");
+
+const port = process.env.AUTH_TEST_DB_PORT;
+if (port) {
+  process.env.MYSQL_HOST = "127.0.0.1";
+  process.env.MYSQL_PORT = port;
+  process.env.MYSQL_USER = "root";
+  process.env.MYSQL_PASSWORD = "test-only";
+  process.env.MYSQL_DATABASE = "student_management_access_test";
+  process.env.JWT_SECRET = "test-only";
+}
+
+let pool;
+let server;
+let baseUrl;
+const tokens = {};
+
+before(async () => {
+  if (!port) return;
+  const setup = await mysql.createConnection({
+    host: "127.0.0.1", port: Number(port), user: "root", password: "test-only",
+    database: "student_management_access_test", multipleStatements: true,
+  });
+  try {
+    const [existing] = await setup.query("SHOW TABLES");
+    assert.equal(existing.length, 0, "Integration tests require an empty disposable database");
+    await setup.query(fs.readFileSync(path.join(__dirname, "../db/schema.sql"), "utf8"));
+    await setup.query(`
+      INSERT INTO users (id, email, password_hash, role) VALUES
+        (1, 'admin@test.invalid', 'x', 'admin'),
+        (2, 'student1@test.invalid', 'x', 'student'),
+        (3, 'student2@test.invalid', 'x', 'student'),
+        (4, 'teacher1@test.invalid', 'x', 'teacher'),
+        (5, 'teacher2@test.invalid', 'x', 'teacher'),
+        (6, 'unlinked@test.invalid', 'x', 'student');
+      INSERT INTO students (id, user_id, admission_no, first_name, last_name) VALUES
+        (1, 2, 'S1', 'Student', 'One'), (2, 3, 'S2', 'Student', 'Two');
+      INSERT INTO teachers (id, user_id, staff_no, first_name, last_name) VALUES
+        (1, 4, 'T1', 'Teacher', 'One'), (2, 5, 'T2', 'Teacher', 'Two');
+      INSERT INTO classes (id, name, academic_year, form_teacher_id) VALUES
+        (1, 'A', '2025/2026', 1), (2, 'B', '2025/2026', 2);
+      INSERT INTO subjects (id, name, code) VALUES (1, 'Math', 'MTH'), (2, 'Art', 'ART');
+      INSERT INTO class_subjects (class_id, subject_id, teacher_id) VALUES
+        (1, 1, 1), (2, 2, 2);
+      INSERT INTO enrollments (id, student_id, class_id, status) VALUES
+        (1, 1, 1, 'completed'), (2, 2, 2, 'active');
+      INSERT INTO results (id, enrollment_id, subject_id, term, exam_type, score, max_score) VALUES
+        (1, 1, 1, 'first', 'exam', 80, 100), (2, 2, 2, 'first', 'exam', 90, 100);
+    `);
+  } finally {
+    await setup.end();
+  }
+
+  const express = require("express");
+  const app = express();
+  app.use(express.json());
+  app.use("/classes", require("../src/routes/class.routes"));
+  app.use("/subjects", require("../src/routes/subject.routes"));
+  app.use("/results", require("../src/routes/result.routes"));
+  app.use(require("../src/util").errorHandler);
+  pool = require("../src/config/db").pool;
+  server = await new Promise((resolve) => {
+    const listener = app.listen(0, "127.0.0.1", () => resolve(listener));
+  });
+  baseUrl = `http://127.0.0.1:${server.address().port}`;
+  for (const [name, id] of Object.entries({ admin: 1, student: 2, teacher: 4, unlinked: 6 })) {
+    tokens[name] = jwt.sign({ sub: id }, process.env.JWT_SECRET);
+  }
+});
+
+after(async () => {
+  if (server) await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  if (pool) await pool.end();
+});
+
+async function api(role, endpoint, options = {}) {
+  const response = await fetch(`${baseUrl}${endpoint}`, {
+    ...options,
+    headers: { Authorization: `Bearer ${tokens[role]}`, "Content-Type": "application/json" },
+  });
+  return { status: response.status, body: response.status === 204 ? null : await response.json() };
+}
+
+test("admins see all records, students and teachers only their own", { skip: !port }, async () => {
+  for (const [endpoint, key] of [["/classes", "classes"], ["/subjects", "subjects"], ["/results", "results"]]) {
+    assert.deepEqual((await api("admin", endpoint)).body[key].map((item) => item.id).sort(), [1, 2]);
+    assert.deepEqual((await api("student", endpoint)).body[key].map((item) => item.id), [1]);
+    assert.deepEqual((await api("teacher", endpoint)).body[key].map((item) => item.id), [1]);
+    assert.deepEqual((await api("unlinked", endpoint)).body[key], []);
+    assert.equal((await api("student", `${endpoint}/2`)).status, 404);
+    assert.equal((await api("teacher", `${endpoint}/2`)).status, 404);
+  }
+});
+
+test("teachers cannot create or change results outside their assignments", { skip: !port }, async () => {
+  const body = { enrollment_id: 2, subject_id: 2, term: "second", exam_type: "test", score: 50, max_score: 100 };
+  assert.equal((await api("teacher", "/results", { method: "POST", body: JSON.stringify(body) })).status, 404);
+  assert.equal((await api("teacher", "/results/2", { method: "PUT", body: JSON.stringify(body) })).status, 404);
+  assert.equal((await api("teacher", "/results/1", { method: "PUT", body: JSON.stringify(body) })).status, 404);
+  body.enrollment_id = 1;
+  body.subject_id = 1;
+  body.recorded_by = 1;
+  const created = await api("teacher", "/results", { method: "POST", body: JSON.stringify(body) });
+  assert.equal(created.status, 201);
+  assert.equal(created.body.result.recorded_by, 4);
+  const updated = await api("teacher", `/results/${created.body.result.id}`, { method: "PUT", body: JSON.stringify({ ...body, score: 75 }) });
+  assert.equal(updated.status, 200);
+  assert.equal(updated.body.result.score, 75);
+  assert.equal((await api("student", "/results", { method: "POST", body: JSON.stringify(body) })).status, 403);
+});

@@ -14,6 +14,30 @@ const getClassById = (id) =>
         [id],
     );
 
+const getVisibleClasses = (user, id) => {
+    const params = [];
+    let access;
+    if (user.role === "admin") {
+        access = "1 = 1";
+    } else if (user.role === "student") {
+        access = "EXISTS (SELECT 1 FROM enrollments e WHERE e.class_id = c.id AND e.student_id = ?)";
+        params.push(user.student_id);
+    } else if (user.role === "teacher") {
+        access = `(c.form_teacher_id = ? OR EXISTS
+            (SELECT 1 FROM class_subjects cs WHERE cs.class_id = c.id AND cs.teacher_id = ?))`;
+        params.push(user.teacher_id, user.teacher_id);
+    } else {
+        throw new Error("Unsupported user role");
+    }
+    if (id !== undefined) params.push(id);
+    return pool.execute(
+        `SELECT c.id, c.name, c.academic_year, c.form_teacher_id, c.created_at, c.updated_at
+         FROM classes c WHERE ${access}${id !== undefined ? " AND c.id = ?" : ""}
+         ORDER BY c.academic_year DESC, c.name`,
+        params,
+    );
+};
+
 const createClass = (name, academicYear, formTeacherId) =>
     pool.execute(
         "INSERT INTO classes (name, academic_year, form_teacher_id) VALUES (?, ?, ?)",
@@ -29,10 +53,32 @@ const updateClass = (id, name, academicYear, formTeacherId) =>
 const deleteClass = (id) =>
     pool.execute("DELETE FROM classes WHERE id = ?", [id]);
 
+const getClassSubjects = (classId) =>
+    pool.execute(
+        `SELECT cs.subject_id, cs.teacher_id, s.name AS subject_name, s.code AS subject_code,
+                t.first_name AS teacher_first_name, t.last_name AS teacher_last_name
+         FROM class_subjects cs
+         JOIN subjects s ON s.id = cs.subject_id
+         LEFT JOIN teachers t ON t.id = cs.teacher_id
+         WHERE cs.class_id = ? ORDER BY s.name`,
+        [classId],
+    );
+
+const assignSubject = (classId, subjectId, teacherId) =>
+    pool.execute(
+        `INSERT INTO class_subjects (class_id, subject_id, teacher_id)
+         VALUES (?, ?, ?)
+         ON DUPLICATE KEY UPDATE teacher_id = ?`,
+        [classId, subjectId, teacherId, teacherId],
+    );
+
 module.exports = {
     getClasses,
     getClassById,
+    getVisibleClasses,
     createClass,
     updateClass,
     deleteClass,
+    getClassSubjects,
+    assignSubject,
 };

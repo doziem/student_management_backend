@@ -1,8 +1,8 @@
 const { AppError } = require("../util");
 const resultRepository = require("../repository/result.repository");
 
-const getResults = async () => {
-    const [rows] = await resultRepository.getResults();
+const getResults = async (req) => {
+    const [rows] = await resultRepository.getVisibleResults(req.user);
     return rows;
 };
 
@@ -12,16 +12,18 @@ const getResult = async (req) => {
         throw new AppError("Invalid result ID", 400);
     }
 
-    const [rows] = await resultRepository.getResultById(id);
+    const [rows] = await resultRepository.getVisibleResults(req.user, id);
     if (!rows[0]) throw new AppError("Result not found", 404);
     return rows[0];
 };
 
 const createResult = async (req) => {
-    const recordedBy = req.body.recorded_by ?? req.user?.id ?? null;
+    const recordedBy = req.user.role === "teacher"
+        ? req.user.id
+        : req.body.recorded_by ?? req.user.id;
 
     try {
-        const [created] = await resultRepository.createResult({
+        const values = {
             enrollmentId: req.body.enrollment_id,
             subjectId: req.body.subject_id,
             term: req.body.term,
@@ -30,8 +32,13 @@ const createResult = async (req) => {
             maxScore: req.body.max_score,
             remarks: req.body.remarks ?? null,
             recordedBy,
-        });
-        const [rows] = await resultRepository.getResultById(created.insertId);
+        };
+        const [created] = req.user.role === "teacher"
+            ? await resultRepository.createTeacherResult(values, req.user.teacher_id)
+            : await resultRepository.createResult(values);
+        if (created.affectedRows === 0) throw new AppError("Enrollment or subject not found", 404);
+        const [rows] = await resultRepository.getVisibleResults(req.user, created.insertId);
+        if (!rows[0]) throw new AppError("Result not found", 404);
         return rows[0];
     } catch (error) {
         if (error.code === "ER_DUP_ENTRY") {
@@ -50,10 +57,12 @@ const updateResult = async (req) => {
         throw new AppError("Invalid result ID", 400);
     }
 
-    const recordedBy = req.body.recorded_by ?? req.user?.id ?? null;
+    const recordedBy = req.user.role === "teacher"
+        ? req.user.id
+        : req.body.recorded_by ?? req.user.id;
 
     try {
-        const [updated] = await resultRepository.updateResult(id, {
+        const values = {
             enrollmentId: req.body.enrollment_id,
             subjectId: req.body.subject_id,
             term: req.body.term,
@@ -62,10 +71,14 @@ const updateResult = async (req) => {
             maxScore: req.body.max_score,
             remarks: req.body.remarks ?? null,
             recordedBy,
-        });
+        };
+        const [updated] = req.user.role === "teacher"
+            ? await resultRepository.updateTeacherResult(id, values, req.user.teacher_id)
+            : await resultRepository.updateResult(id, values);
         if (updated.affectedRows === 0) throw new AppError("Result not found", 404);
 
-        const [rows] = await resultRepository.getResultById(id);
+        const [rows] = await resultRepository.getVisibleResults(req.user, id);
+        if (!rows[0]) throw new AppError("Result not found", 404);
         return rows[0];
     } catch (error) {
         if (error.code === "ER_DUP_ENTRY") {

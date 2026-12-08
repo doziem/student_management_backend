@@ -5,8 +5,11 @@ const {
     createClass,
     updateClass,
     deleteClass,
+    getClassSubjects,
+    assignSubject,
 } = require("../controller/class.controller");
 const { classSchema } = require("../model/class.schema");
+const { z } = require("zod");
 const { authenticate, authorize } = require("../middleware/auth.middleware");
 const { validateBody } = require("../util");
 
@@ -15,6 +18,13 @@ const router = Router();
 router.use(authenticate);
 
 router.get("/", getClasses);
+router.get("/:id/subjects", authorize("admin"), getClassSubjects);
+router.put(
+    "/:id/subjects/:subjectId",
+    authorize("admin"),
+    validateBody(z.object({ teacher_id: z.number().int().positive() }).strict()),
+    assignSubject,
+);
 router.get("/:id", getClass);
 router.post("/", authorize("admin"), validateBody(classSchema), createClass);
 router.put("/:id", authorize("admin"), validateBody(classSchema), updateClass);

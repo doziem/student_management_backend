@@ -1,7 +1,7 @@
 const classService = require("../service/class.service");
 
-const getClasses = async (_req, res) => {
-    const classes = await classService.getClasses();
+const getClasses = async (req, res) => {
+    const classes = await classService.getClasses(req);
     res.json({ classes });
 };
 
@@ -25,4 +25,17 @@ const deleteClass = async (req, res) => {
     res.status(204).send();
 };
 
-module.exports = { getClasses, getClass, createClass, updateClass, deleteClass };
+const getClassSubjects = async (req, res) => {
+    const assignments = await classService.getClassSubjects(req);
+    res.json({ assignments });
+};
+
+const assignSubject = async (req, res) => {
+    await classService.assignSubject(req);
+    res.status(204).send();
+};
+
+module.exports = {
+    getClasses, getClass, createClass, updateClass, deleteClass,
+    getClassSubjects, assignSubject,
+};

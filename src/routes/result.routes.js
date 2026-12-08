@@ -14,8 +14,8 @@ const router = Router();
 
 router.use(authenticate);
 
-router.get("/", authorize("admin", "teacher"), getResults);
-router.get("/:id", authorize("admin", "teacher"), getResult);
+router.get("/", authorize("admin", "teacher", "student"), getResults);
+router.get("/:id", authorize("admin", "teacher", "student"), getResult);
 router.post("/", authorize("admin", "teacher"), validateBody(resultSchema), createResult);
 router.put("/:id", authorize("admin", "teacher"), validateBody(resultSchema), updateResult);
 router.delete("/:id", authorize("admin"), deleteResult);

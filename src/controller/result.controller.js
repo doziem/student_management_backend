@@ -1,7 +1,7 @@
 const resultService = require("../service/result.service");
 
-const getResults = async (_req, res) => {
-    const results = await resultService.getResults();
+const getResults = async (req, res) => {
+    const results = await resultService.getResults(req);
     res.json({ results });
 };
 
