@@ -1,0 +1,10 @@
+CREATE TABLE IF NOT EXISTS classes (
+  id              INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  name            VARCHAR(50) NOT NULL,
+  academic_year   VARCHAR(9) NOT NULL,
+  form_teacher_id INT UNSIGNED NULL,
+  created_at      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_class_name_year (name, academic_year),
+  CONSTRAINT fk_classes_teacher FOREIGN KEY (form_teacher_id) REFERENCES teachers(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
