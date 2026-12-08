@@ -28,6 +28,11 @@ they teach in those classes. Individual-record endpoints enforce the same
 visibility rules. Teachers may create and update results only for their assigned
 class-subject pairs; only admins can delete results.
 
+Admins can list active teachers with `GET /teachers`, inspect a class's
+assignments with `GET /classes/:id/subjects`, and assign or replace a subject's
+teacher with `PUT /classes/:id/subjects/:subjectId` using
+`{"teacher_id": 1}`.
+
 When using Docker, rebuild and recreate the app service after backend changes:
 `docker compose up -d --build app`. The frontend must use this backend version
 for role-scoped access.

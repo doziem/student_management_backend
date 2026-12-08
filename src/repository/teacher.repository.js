@@ -33,7 +33,9 @@ const getTeacherById = (id) =>
 
 const getTeachers = () =>
   pool.execute(
-    `${SELECT_TEACHER} WHERE u.is_active = 1 ORDER BY t.last_name, t.first_name, t.id`,
+    `SELECT t.id, t.staff_no, t.first_name, t.last_name
+     FROM teachers t JOIN users u ON u.id = t.user_id
+     WHERE u.is_active = 1 ORDER BY t.last_name, t.first_name, t.id`,
   );
 
 module.exports = {

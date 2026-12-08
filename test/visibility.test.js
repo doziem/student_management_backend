@@ -62,6 +62,7 @@ before(async () => {
   app.use("/classes", require("../src/routes/class.routes"));
   app.use("/subjects", require("../src/routes/subject.routes"));
   app.use("/results", require("../src/routes/result.routes"));
+  app.use("/teachers", require("../src/routes/teacher.routes"));
   app.use(require("../src/util").errorHandler);
   pool = require("../src/config/db").pool;
   server = await new Promise((resolve) => {
@@ -112,4 +113,19 @@ test("teachers cannot create or change results outside their assignments", { ski
   assert.equal(updated.status, 200);
   assert.equal(updated.body.result.score, 75);
   assert.equal((await api("student", "/results", { method: "POST", body: JSON.stringify(body) })).status, 403);
+});
+
+test("only admins can list teachers and assign subjects to classes", { skip: !port }, async () => {
+  const teachers = await api("admin", "/teachers");
+  assert.equal(teachers.status, 200);
+  assert.deepEqual(teachers.body.teachers.map((teacher) => teacher.id), [1, 2]);
+  assert.equal((await api("student", "/teachers")).status, 403);
+  assert.equal((await api("teacher", "/teachers")).status, 403);
+  assert.equal((await api("student", "/classes/1/subjects")).status, 403);
+  const options = { method: "PUT", body: JSON.stringify({ teacher_id: 2 }) };
+  assert.equal((await api("teacher", "/classes/1/subjects/1", options)).status, 403);
+  assert.equal((await api("admin", "/classes/1/subjects/1", options)).status, 204);
+  const assignments = await api("admin", "/classes/1/subjects");
+  assert.equal(assignments.body.assignments.find((item) => item.subject_id === 1).teacher_id, 2);
+  assert.equal((await api("admin", "/classes/999/subjects/1", options)).status, 404);
 });

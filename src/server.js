@@ -8,6 +8,7 @@ const studentRoutes = require("./routes/student.routes");
 const subjectRoutes = require("./routes/subject.routes");
 const classRoutes = require("./routes/class.routes");
 const resultRoutes = require("./routes/result.routes");
+const teacherRoutes = require("./routes/teacher.routes");
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
@@ -18,6 +19,7 @@ app.use("/students", studentRoutes);
 app.use("/subjects", subjectRoutes);
 app.use("/classes", classRoutes);
 app.use("/results", resultRoutes);
+app.use("/teachers", teacherRoutes);
 
 app.get("/health", (_request, response) => {
   successResponse(response, "Student management backend is running.");
