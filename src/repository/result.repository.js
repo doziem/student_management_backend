@@ -21,7 +21,8 @@ const getVisibleResults = (user, id) => {
         params.push(user.student_id);
     } else if (user.role === "teacher") {
         access = `EXISTS (SELECT 1 FROM class_subjects cs
-            WHERE cs.class_id = e.class_id AND cs.subject_id = r.subject_id AND cs.teacher_id = ?)`;
+            WHERE cs.class_id = e.class_id AND cs.subject_id = r.subject_id
+              AND cs.term = r.term AND cs.teacher_id = ?)`;
         params.push(user.teacher_id);
     } else {
         throw new Error("Unsupported user role");
@@ -46,9 +47,9 @@ const createTeacherResult = (values, teacherId) =>
         `INSERT INTO results (enrollment_id, subject_id, term, exam_type, score, max_score, remarks, recorded_by)
          SELECT e.id, cs.subject_id, ?, ?, ?, ?, ?, ?
          FROM enrollments e JOIN class_subjects cs ON cs.class_id = e.class_id
-         WHERE e.id = ? AND cs.subject_id = ? AND cs.teacher_id = ?`,
+         WHERE e.id = ? AND cs.subject_id = ? AND cs.term = ? AND cs.teacher_id = ?`,
         [values.term, values.examType, values.score, values.maxScore, values.remarks,
-            values.recordedBy, values.enrollmentId, values.subjectId, teacherId],
+            values.recordedBy, values.enrollmentId, values.subjectId, values.term, teacherId],
     );
 
 const updateTeacherResult = (id, values, teacherId) =>
@@ -56,14 +57,15 @@ const updateTeacherResult = (id, values, teacherId) =>
         `UPDATE results r
          JOIN enrollments existing ON existing.id = r.enrollment_id
          JOIN class_subjects current_assignment ON current_assignment.class_id = existing.class_id
-             AND current_assignment.subject_id = r.subject_id AND current_assignment.teacher_id = ?
+             AND current_assignment.subject_id = r.subject_id AND current_assignment.term = r.term
+             AND current_assignment.teacher_id = ?
          JOIN enrollments target ON target.id = ?
          JOIN class_subjects target_assignment ON target_assignment.class_id = target.class_id
-             AND target_assignment.subject_id = ? AND target_assignment.teacher_id = ?
+             AND target_assignment.subject_id = ? AND target_assignment.term = ? AND target_assignment.teacher_id = ?
          SET r.enrollment_id = ?, r.subject_id = ?, r.term = ?, r.exam_type = ?,
              r.score = ?, r.max_score = ?, r.remarks = ?, r.recorded_by = ?
          WHERE r.id = ?`,
-        [teacherId, values.enrollmentId, values.subjectId, teacherId,
+        [teacherId, values.enrollmentId, values.subjectId, values.term, teacherId,
             values.enrollmentId, values.subjectId, values.term, values.examType,
             values.score, values.maxScore, values.remarks, values.recordedBy, id],
     );

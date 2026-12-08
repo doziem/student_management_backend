@@ -29,7 +29,13 @@ before(async () => {
   try {
     const [existing] = await setup.query("SHOW TABLES");
     assert.equal(existing.length, 0, "Integration tests require an empty disposable database");
-    await setup.query(fs.readFileSync(path.join(__dirname, "../db/schema.sql"), "utf8"));
+    const migrations = path.join(__dirname, "../db/migrations");
+    const originalMigrations = fs.readdirSync(migrations)
+      .filter((name) => name.endsWith(".sql") && name < "009")
+      .sort();
+    for (const name of originalMigrations) {
+      await setup.query(fs.readFileSync(path.join(migrations, name), "utf8"));
+    }
     await setup.query(`
       INSERT INTO users (id, email, password_hash, role) VALUES
         (1, 'admin@test.invalid', 'x', 'admin'),
@@ -52,6 +58,19 @@ before(async () => {
       INSERT INTO results (id, enrollment_id, subject_id, term, exam_type, score, max_score) VALUES
         (1, 1, 1, 'first', 'exam', 80, 100), (2, 2, 2, 'first', 'exam', 90, 100);
     `);
+    for (const name of [
+      "009_add_class_subject_term.sql",
+      "010_drop_class_subject_unique.sql",
+      "011_copy_class_subject_terms.sql",
+    ]) {
+      await setup.query(fs.readFileSync(path.join(migrations, name), "utf8"));
+    }
+    const [migrated] = await setup.query(
+      "SELECT term, teacher_id FROM class_subjects WHERE class_id = 1 AND subject_id = 1 ORDER BY term",
+    );
+    assert.deepEqual(migrated.map((row) => [row.term, row.teacher_id]), [
+      ["first", 1], ["second", 1], ["third", 1],
+    ]);
   } finally {
     await setup.end();
   }
@@ -69,7 +88,7 @@ before(async () => {
     const listener = app.listen(0, "127.0.0.1", () => resolve(listener));
   });
   baseUrl = `http://127.0.0.1:${server.address().port}`;
-  for (const [name, id] of Object.entries({ admin: 1, student: 2, teacher: 4, unlinked: 6 })) {
+  for (const [name, id] of Object.entries({ admin: 1, student: 2, teacher: 4, teacher2: 5, unlinked: 6 })) {
     tokens[name] = jwt.sign({ sub: id }, process.env.JWT_SECRET);
   }
 });
@@ -122,10 +141,29 @@ test("only admins can list teachers and assign subjects to classes", { skip: !po
   assert.equal((await api("student", "/teachers")).status, 403);
   assert.equal((await api("teacher", "/teachers")).status, 403);
   assert.equal((await api("student", "/classes/1/subjects")).status, 403);
-  const options = { method: "PUT", body: JSON.stringify({ teacher_id: 2 }) };
+  const options = { method: "PUT", body: JSON.stringify({ teacher_id: 2, term: "first" }) };
   assert.equal((await api("teacher", "/classes/1/subjects/1", options)).status, 403);
   assert.equal((await api("admin", "/classes/1/subjects/1", options)).status, 204);
   const assignments = await api("admin", "/classes/1/subjects");
-  assert.equal(assignments.body.assignments.find((item) => item.subject_id === 1).teacher_id, 2);
+  assert.equal(assignments.body.assignments.find((item) => item.subject_id === 1 && item.term === "first").teacher_id, 2);
+  assert.equal(assignments.body.assignments.find((item) => item.subject_id === 1 && item.term === "second").teacher_id, 1);
   assert.equal((await api("admin", "/classes/999/subjects/1", options)).status, 404);
+  assert.equal((await api("admin", "/classes/1/subjects/1", {
+    method: "PUT", body: JSON.stringify({ teacher_id: 2 }),
+  })).status, 400);
+});
+
+test("term filters and teacher result permissions follow each term's assignment", { skip: !port }, async () => {
+  assert.deepEqual((await api("teacher", "/subjects?term=first")).body.subjects, []);
+  assert.deepEqual((await api("teacher", "/subjects?term=second")).body.subjects.map((item) => item.id), [1]);
+  assert.deepEqual((await api("student", "/subjects?term=first")).body.subjects.map((item) => item.id), [1]);
+  assert.equal((await api("student", "/subjects?term=invalid")).status, 400);
+  assert.equal((await api("teacher", "/results/1")).status, 404);
+  assert.equal((await api("teacher2", "/results/1")).status, 200);
+  const body = { enrollment_id: 1, subject_id: 1, term: "first", exam_type: "test", score: 50, max_score: 100 };
+  assert.equal((await api("teacher", "/results", { method: "POST", body: JSON.stringify(body) })).status, 404);
+  assert.equal((await api("teacher2", "/results", { method: "POST", body: JSON.stringify(body) })).status, 201);
+  assert.equal((await api("teacher2", "/results/1", {
+    method: "PUT", body: JSON.stringify({ ...body, term: "second" }),
+  })).status, 404);
 });

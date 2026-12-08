@@ -55,21 +55,21 @@ const deleteClass = (id) =>
 
 const getClassSubjects = (classId) =>
     pool.execute(
-        `SELECT cs.subject_id, cs.teacher_id, s.name AS subject_name, s.code AS subject_code,
+        `SELECT cs.subject_id, cs.teacher_id, cs.term, s.name AS subject_name, s.code AS subject_code,
                 t.first_name AS teacher_first_name, t.last_name AS teacher_last_name
          FROM class_subjects cs
          JOIN subjects s ON s.id = cs.subject_id
          LEFT JOIN teachers t ON t.id = cs.teacher_id
-         WHERE cs.class_id = ? ORDER BY s.name`,
+         WHERE cs.class_id = ? ORDER BY FIELD(cs.term, 'first', 'second', 'third'), s.name`,
         [classId],
     );
 
-const assignSubject = (classId, subjectId, teacherId) =>
+const assignSubject = (classId, subjectId, teacherId, term) =>
     pool.execute(
-        `INSERT INTO class_subjects (class_id, subject_id, teacher_id)
-         VALUES (?, ?, ?)
+        `INSERT INTO class_subjects (class_id, subject_id, teacher_id, term)
+         VALUES (?, ?, ?, ?)
          ON DUPLICATE KEY UPDATE teacher_id = ?`,
-        [classId, subjectId, teacherId, teacherId],
+        [classId, subjectId, teacherId, term, teacherId],
     );
 
 module.exports = {

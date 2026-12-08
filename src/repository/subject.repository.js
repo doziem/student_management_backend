@@ -1,7 +1,7 @@
 const { pool } = require("../config/db");
 
 const SUBJECT_COLUMNS =
-    "id, name, code, created_at, updated_at";
+    "id, name, code, term, created_at, updated_at";
 
 const getSubjects = () =>
     pool.execute(
@@ -14,41 +14,46 @@ const getSubjectById = (id) =>
         [id],
     );
 
-const getVisibleSubjects = (user, id) => {
+const getVisibleSubjects = (user, id, term) => {
     const params = [];
     let access;
     if (user.role === "admin") {
-        access = "1 = 1";
+        access = term
+            ? "EXISTS (SELECT 1 FROM class_subjects cs WHERE cs.subject_id = s.id AND cs.term = ?)"
+            : "1 = 1";
+        if (term) params.push(term);
     } else if (user.role === "student") {
         access = `EXISTS (SELECT 1 FROM class_subjects cs
             JOIN enrollments e ON e.class_id = cs.class_id
-            WHERE cs.subject_id = s.id AND e.student_id = ?)`;
+            WHERE cs.subject_id = s.id AND e.student_id = ?${term ? " AND cs.term = ?" : ""})`;
         params.push(user.student_id);
+        if (term) params.push(term);
     } else if (user.role === "teacher") {
-        access = "EXISTS (SELECT 1 FROM class_subjects cs WHERE cs.subject_id = s.id AND cs.teacher_id = ?)";
+        access = `EXISTS (SELECT 1 FROM class_subjects cs WHERE cs.subject_id = s.id AND cs.teacher_id = ?${term ? " AND cs.term = ?" : ""})`;
         params.push(user.teacher_id);
+        if (term) params.push(term);
     } else {
         throw new Error("Unsupported user role");
     }
     if (id !== undefined) params.push(id);
     return pool.execute(
-        `SELECT s.id, s.name, s.code, s.created_at, s.updated_at
+        `SELECT s.id, s.name, s.code, s.term, s.created_at, s.updated_at
          FROM subjects s WHERE ${access}${id !== undefined ? " AND s.id = ?" : ""}
          ORDER BY s.name`,
         params,
     );
 };
 
-const createSubject = (name, code) =>
+const createSubject = (name, code, term) =>
     pool.execute(
-        "INSERT INTO subjects (name, code) VALUES (?, ?)",
-        [name, code],
+        "INSERT INTO subjects (name, code, term) VALUES (?, ?, ?)",
+        [name, code, term],
     );
 
-const updateSubject = (id, name, code) =>
+const updateSubject = (id, name, code, term) =>
     pool.execute(
-        "UPDATE subjects SET name = ?, code = ? WHERE id = ?",
-        [name, code, id],
+        "UPDATE subjects SET name = ?, code = ?, term = ? WHERE id = ?",
+        [name, code, term, id],
     );
 
 const deleteSubject = (id) =>

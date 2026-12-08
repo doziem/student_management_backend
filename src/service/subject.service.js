@@ -2,7 +2,11 @@ const { AppError } = require("../util");
 const subjectRepository = require("../repository/subject.repository");
 
 const getSubjects = async (req) => {
-    const [rows] = await subjectRepository.getVisibleSubjects(req.user);
+    const { term } = req.query;
+    if (term !== undefined && !["first", "second", "third"].includes(term)) {
+        throw new AppError("Invalid term", 400);
+    }
+    const [rows] = await subjectRepository.getVisibleSubjects(req.user, undefined, term);
     return rows;
 };
 
@@ -22,6 +26,7 @@ const createSubject = async (req) => {
         const [result] = await subjectRepository.createSubject(
             req.body.name,
             req.body.code,
+            req.body.term,
         );
         const [rows] = await subjectRepository.getSubjectById(result.insertId);
         return rows[0];
@@ -44,6 +49,7 @@ const updateSubject = async (req) => {
             id,
             req.body.name,
             req.body.code,
+            req.body.term,
         );
         if (result.affectedRows === 0) throw new AppError("Subject not found", 404);
 

@@ -91,7 +91,7 @@ const assignSubject = async (req) => {
     }
 
     try {
-        await classRepository.assignSubject(classId, subjectId, req.body.teacher_id);
+        await classRepository.assignSubject(classId, subjectId, req.body.teacher_id, req.body.term);
     } catch (error) {
         if (error.code === "ER_NO_REFERENCED_ROW_2") {
             throw new AppError("Class, subject, or teacher not found", 404);

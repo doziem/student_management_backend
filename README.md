@@ -31,7 +31,18 @@ class-subject pairs; only admins can delete results.
 Admins can list active teachers with `GET /teachers`, inspect a class's
 assignments with `GET /classes/:id/subjects`, and assign or replace a subject's
 teacher with `PUT /classes/:id/subjects/:subjectId` using
-`{"teacher_id": 1}`.
+`{"teacher_id": 1, "term": "first"}`. Assignments are unique per class,
+subject and term (`first`, `second` or `third`). `GET /subjects?term=first`
+limits the role-scoped list to subjects assigned in that term. Teacher result
+access also follows the assignment for the result's term.
+
+Each subject also has its own `term` (`first`, `second` or `third`), required
+in the `POST /subjects` and `PUT /subjects/:id` bodies and returned by every
+subject endpoint. Existing subjects default to `first` after migration 012.
+
+Run the new migrations before deploying the updated application. They preserve
+each existing class-subject-teacher assignment in all three terms. The updated
+assignment API requires a term, so deploy matching frontend and backend versions.
 
 When using Docker, rebuild and recreate the app service after backend changes:
 `docker compose up -d --build app`. The frontend must use this backend version

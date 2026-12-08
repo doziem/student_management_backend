@@ -58,6 +58,7 @@ CREATE TABLE IF NOT EXISTS subjects (
   id         INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   name       VARCHAR(100) NOT NULL UNIQUE,
   code       VARCHAR(20)  NOT NULL UNIQUE,
+  term       ENUM('first','second','third') NOT NULL DEFAULT 'first',
   created_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -69,7 +70,8 @@ CREATE TABLE IF NOT EXISTS class_subjects (
   class_id   INT UNSIGNED NOT NULL,
   subject_id INT UNSIGNED NOT NULL,
   teacher_id INT UNSIGNED NULL,
-  UNIQUE KEY uq_class_subject (class_id, subject_id),
+  term       ENUM('first','second','third') NOT NULL DEFAULT 'first',
+  UNIQUE KEY uq_class_subject_term (class_id, subject_id, term),
   CONSTRAINT fk_cs_class   FOREIGN KEY (class_id)   REFERENCES classes(id)  ON DELETE CASCADE,
   CONSTRAINT fk_cs_subject FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE CASCADE,
   CONSTRAINT fk_cs_teacher FOREIGN KEY (teacher_id) REFERENCES teachers(id) ON DELETE SET NULL

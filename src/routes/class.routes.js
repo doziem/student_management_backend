@@ -22,7 +22,10 @@ router.get("/:id/subjects", authorize("admin"), getClassSubjects);
 router.put(
     "/:id/subjects/:subjectId",
     authorize("admin"),
-    validateBody(z.object({ teacher_id: z.number().int().positive() }).strict()),
+    validateBody(z.object({
+        teacher_id: z.number().int().positive(),
+        term: z.enum(["first", "second", "third"]),
+    }).strict()),
     assignSubject,
 );
 router.get("/:id", getClass);
