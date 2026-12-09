@@ -1,6 +1,7 @@
 require("./config/env").loadEnv();
 
 const express = require("express");
+const cors = require("cors");
 const { successResponse } = require("./util");
 
 const authRoutes = require("./routes/auth.routes");
@@ -12,7 +13,12 @@ const teacherRoutes = require("./routes/teacher.routes");
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
+const allowedOrigins = (process.env.CORS_ORIGIN || "")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
 
+app.use(cors({ origin: allowedOrigins }));
 app.use(express.json());
 app.use("/auth", authRoutes);
 app.use("/students", studentRoutes);

@@ -4,6 +4,13 @@ Summary of the project
 
 `.env` contains sensitive information.
 
+Set `CORS_ORIGIN` in `.env` to the frontend origin. Multiple allowed origins can
+be comma-separated. For example:
+
+```env
+CORS_ORIGIN=https://student-management-frontend-psi-plum.vercel.app
+```
+
 ```sh
 docker compose up -d
 ```
