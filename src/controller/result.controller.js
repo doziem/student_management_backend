@@ -5,6 +5,11 @@ const getResults = async (req, res) => {
     res.json({ results });
 };
 
+const getResultOptions = async (req, res) => {
+    const options = await resultService.getResultOptions(req);
+    res.json({ options });
+};
+
 const getResult = async (req, res) => {
     const result = await resultService.getResult(req);
     res.json({ result });
@@ -25,4 +30,4 @@ const deleteResult = async (req, res) => {
     res.status(204).send();
 };
 
-module.exports = { getResults, getResult, createResult, updateResult, deleteResult };
+module.exports = { getResults, getResultOptions, getResult, createResult, updateResult, deleteResult };

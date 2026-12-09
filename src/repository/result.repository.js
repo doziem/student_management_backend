@@ -11,6 +11,24 @@ const getResults = () =>
 const getResultById = (id) =>
     pool.execute(`SELECT ${RESULT_COLUMNS} FROM results WHERE id = ?`, [id]);
 
+const getResultOptions = (teacherId) =>
+    pool.execute(
+        `SELECT e.id AS enrollment_id, c.id AS class_id, c.name AS class_name, c.academic_year,
+                s.id AS subject_id, s.name AS subject_name, s.code AS subject_code, cs.term,
+                st.first_name AS student_first_name, st.last_name AS student_last_name,
+                st.admission_no
+         FROM class_subjects cs
+         JOIN classes c ON c.id = cs.class_id
+         JOIN subjects s ON s.id = cs.subject_id
+         JOIN enrollments e ON e.class_id = cs.class_id
+         JOIN student_subjects ss ON ss.enrollment_id = e.id AND ss.subject_id = cs.subject_id AND ss.term = cs.term
+         JOIN students st ON st.id = e.student_id
+         WHERE cs.teacher_id = ?
+         ORDER BY c.academic_year DESC, c.name, FIELD(cs.term, 'first', 'second', 'third'),
+                  s.name, st.last_name, st.first_name, e.id`,
+        [teacherId],
+    );
+
 const getVisibleResults = (user, id) => {
     const params = [];
     let access;
@@ -73,54 +91,22 @@ const updateTeacherResult = (id, values, teacherId) =>
             values.score, values.maxScore, values.remarks, values.recordedBy, id],
     );
 
-const createResult = ({
-    enrollmentId,
-    subjectId,
-    term,
-    examType,
-    score,
-    maxScore,
-    remarks,
-    recordedBy,
-}) =>
+const deleteTeacherResult = (id, teacherId) =>
     pool.execute(
-        `INSERT INTO results
-            (enrollment_id, subject_id, term, exam_type, score, max_score, remarks, recorded_by)
-         SELECT enrollment_id, subject_id, term, ?, ?, ?, ?, ?
-         FROM student_subjects WHERE enrollment_id = ? AND subject_id = ? AND term = ?`,
-        [examType, score, maxScore, remarks, recordedBy, enrollmentId, subjectId, term],
-    );
-
-const updateResult = (id,
-    { enrollmentId, subjectId, term, examType, score, maxScore, remarks, recordedBy },
-) => pool.execute(
-        `UPDATE results r
-         JOIN student_subjects ss ON ss.enrollment_id = ? AND ss.subject_id = ? AND ss.term = ?
-         SET r.enrollment_id = ss.enrollment_id, r.subject_id = ss.subject_id, r.term = ss.term,
-            r.exam_type = ?, r.score = ?, r.max_score = ?, r.remarks = ?, r.recorded_by = ?
+        `DELETE r FROM results r
+         JOIN enrollments e ON e.id = r.enrollment_id
+         JOIN class_subjects cs ON cs.class_id = e.class_id AND cs.subject_id = r.subject_id
+             AND cs.term = r.term AND cs.teacher_id = ?
          WHERE r.id = ?`,
-        [
-            enrollmentId,
-            subjectId,
-            term,
-            examType,
-            score,
-            maxScore,
-            remarks,
-            recordedBy,
-            id,
-        ],
+        [teacherId, id],
     );
-
-const deleteResult = (id) =>pool.execute("DELETE FROM results WHERE id = ?", [id]);
 
 module.exports = {
     getResults,
     getResultById,
+    getResultOptions,
     getVisibleResults,
     createTeacherResult,
     updateTeacherResult,
-    createResult,
-    updateResult,
-    deleteResult,
+    deleteTeacherResult,
 };

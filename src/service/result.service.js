@@ -6,6 +6,11 @@ const getResults = async (req) => {
     return rows;
 };
 
+const getResultOptions = async (req) => {
+    const [rows] = await resultRepository.getResultOptions(req.user.teacher_id);
+    return rows;
+};
+
 const getResult = async (req) => {
     const id = Number(req.params.id);
     if (!Number.isSafeInteger(id) || id < 1) {
@@ -18,10 +23,6 @@ const getResult = async (req) => {
 };
 
 const createResult = async (req) => {
-    const recordedBy = req.user.role === "teacher"
-        ? req.user.id
-        : req.body.recorded_by ?? req.user.id;
-
     try {
         const values = {
             enrollmentId: req.body.enrollment_id,
@@ -31,11 +32,9 @@ const createResult = async (req) => {
             score: req.body.score,
             maxScore: req.body.max_score,
             remarks: req.body.remarks ?? null,
-            recordedBy,
+            recordedBy: req.user.id,
         };
-        const [created] = req.user.role === "teacher"
-            ? await resultRepository.createTeacherResult(values, req.user.teacher_id)
-            : await resultRepository.createResult(values);
+        const [created] = await resultRepository.createTeacherResult(values, req.user.teacher_id);
         if (created.affectedRows === 0) throw new AppError("Enrollment or subject not found", 404);
         const [rows] = await resultRepository.getVisibleResults(req.user, created.insertId);
         if (!rows[0]) throw new AppError("Result not found", 404);
@@ -57,10 +56,6 @@ const updateResult = async (req) => {
         throw new AppError("Invalid result ID", 400);
     }
 
-    const recordedBy = req.user.role === "teacher"
-        ? req.user.id
-        : req.body.recorded_by ?? req.user.id;
-
     try {
         const values = {
             enrollmentId: req.body.enrollment_id,
@@ -70,11 +65,9 @@ const updateResult = async (req) => {
             score: req.body.score,
             maxScore: req.body.max_score,
             remarks: req.body.remarks ?? null,
-            recordedBy,
+            recordedBy: req.user.id,
         };
-        const [updated] = req.user.role === "teacher"
-            ? await resultRepository.updateTeacherResult(id, values, req.user.teacher_id)
-            : await resultRepository.updateResult(id, values);
+        const [updated] = await resultRepository.updateTeacherResult(id, values, req.user.teacher_id);
         if (updated.affectedRows === 0) throw new AppError("Result not found", 404);
 
         const [rows] = await resultRepository.getVisibleResults(req.user, id);
@@ -97,9 +90,9 @@ const deleteResult = async (req) => {
         throw new AppError("Invalid result ID", 400);
     }
 
-    const [deleted] = await resultRepository.deleteResult(id);
+    const [deleted] = await resultRepository.deleteTeacherResult(id, req.user.teacher_id);
     if (deleted.affectedRows === 0) throw new AppError("Result not found", 404);
     return null;
 };
 
-module.exports = { getResults, getResult, createResult, updateResult, deleteResult };
+module.exports = { getResults, getResultOptions, getResult, createResult, updateResult, deleteResult };
