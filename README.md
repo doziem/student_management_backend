@@ -74,7 +74,10 @@ To deploy on Render:
    not check the database.
 4. Create an initial admin using `npm run seed:admin` in a secure environment
    with the same database variables plus `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
-   Remove those admin variables afterward.
+   The password is hashed before storage. Re-running the command leaves an
+   existing active admin unchanged; it does not change their password or promote
+   another user. Remove those admin variables afterward. Admin credentials are
+   seeded separately rather than embedded in a schema migration.
 
 Migrations create the schema, not a copy of existing MySQL data. Back up and
 migrate existing data separately if needed. Test migrations and application
