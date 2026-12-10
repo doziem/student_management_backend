@@ -25,6 +25,65 @@ npm run migrate
 
 The migration runner records applied files in `schema_migrations` and skips them on subsequent runs.
 
+## TiDB Cloud and Render
+
+The existing MySQL driver also connects to TiDB Cloud. In the TiDB Cloud console,
+open your instance and select **Connect** to obtain the public host, port, full
+username (including its prefix, if shown), password and database name. Create the
+database first if it does not exist. Set these environment variables locally in
+`.env` or in Render's **Environment** settings:
+
+```env
+DB_PROVIDER=tidb
+TIDB_HOST=your-tidb-host
+TIDB_PORT=4000
+TIDB_USERNAME=your-full-tidb-username
+TIDB_PASSWORD=your-tidb-password
+TIDB_DATABASE=student_management
+JWT_SECRET=your-long-random-secret
+CORS_ORIGIN=https://your-frontend-domain
+```
+
+Use the port and other values shown by TiDB Cloud; change `TIDB_DATABASE` if
+you use a different database. TiDB connections always use TLS with certificate
+and hostname verification using Node's trusted root certificates.
+To use local MySQL instead, set `DB_PROVIDER=mysql` (or omit it) and supply the
+`MYSQL_*` variables. For local MySQL, omit `MYSQL_SSL` or set it to `false`;
+set it to `true` if your MySQL server requires verified TLS. Docker Compose's
+app service uses the local MySQL container. Never commit `.env` or share passwords.
+
+Optionally set `CA_CERTIFICATE_PATH` to an absolute path to a PEM CA certificate
+to use it instead of Node's default trusted roots for TLS database connections.
+The path must exist on the machine running the app; do not use a local Windows
+path on Render. Leave it unset there to use Node's trusted roots, or provide a
+certificate through a Render secret file and use that file's path.
+
+To deploy on Render:
+
+1. Push the changes to GitHub. In Render, create a **Web Service** and connect
+   this repository. Select the **Node** runtime, build command `npm ci`, and
+   start command `npm run migrate && npm start`.
+2. Add the environment variables above in Render before deploying. Render
+   supplies `PORT`; do not set it to the TiDB port. Configure TiDB networking to
+   allow the service to connect. If IP restrictions are enabled, find Render's
+   outbound IP ranges under the service's **Connect > Outbound** tab and add
+   them to TiDB's allowed addresses.
+3. Deploy with one service instance so only one migration runner starts at a
+   time. Migrations run before the server starts; check the deploy logs for
+   errors. The `/health` endpoint confirms the web server is running, but does
+   not check the database.
+4. Create an initial admin using `npm run seed:admin` in a secure environment
+   with the same database variables plus `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
+   Remove those admin variables afterward.
+
+Migrations create the schema, not a copy of existing MySQL data. Back up and
+migrate existing data separately if needed. Test migrations and application
+behavior against your TiDB instance before production; a live TiDB connection
+is required to verify compatibility.
+
+See the [TiDB connection guide](https://docs.pingcap.com/tidbcloud/connect-to-tidb-cluster-serverless/)
+and [Render outbound IP documentation](https://render.com/docs/outbound-ip-addresses).
+
 ## Classes, subjects and results
 
 Authenticated admins can read all classes, subjects and results. Students can

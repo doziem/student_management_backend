@@ -1,14 +1,10 @@
+const { databaseEnv } = require("./databaseEnv");
+
 function loadEnv() {
   require("dotenv").config();
 
-  const required = [
-    "MYSQL_HOST",
-    "MYSQL_PORT",
-    "MYSQL_USER",
-    "MYSQL_PASSWORD",
-    "MYSQL_DATABASE",
-    "JWT_SECRET",
-  ];
+  const { names } = databaseEnv();
+  const required = [...Object.values(names), "JWT_SECRET"];
 
   const missing = required.filter((name) => !process.env[name]?.trim());
   if (missing.length > 0) {

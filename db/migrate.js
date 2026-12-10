@@ -3,6 +3,8 @@ require("dotenv").config();
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { pool } = require("../src/config/db");
+const { databaseEnv } = require("../src/config/databaseEnv");
+const { migrateClassSubjectTerm } = require("./tidbMigration009");
 
 const migrationsDirectory = path.join(__dirname, "migrations");
 
@@ -27,11 +29,15 @@ async function migrate() {
   for (const filename of migrationFiles) {
     if (appliedMigrations.has(filename)) continue;
 
-    const migrationSql = await fs.readFile(
-      path.join(migrationsDirectory, filename),
-      "utf8",
-    );
-    await pool.query(migrationSql);
+    if (databaseEnv().provider === "tidb" && filename === "009_add_class_subject_term.sql") {
+      await migrateClassSubjectTerm(pool);
+    } else {
+      const migrationSql = await fs.readFile(
+        path.join(migrationsDirectory, filename),
+        "utf8",
+      );
+      await pool.query(migrationSql);
+    }
     await pool.execute("INSERT INTO schema_migrations (filename) VALUES (?)", [
       filename,
     ]);
