@@ -19,10 +19,17 @@ const positiveId = (value, label) => {
   return id;
 };
 
+const ensureStudentOwner = (req, studentId) => {
+  if (req.user.role === "admin") return;
+  if (req.user.role === "student" && req.user.student_id === studentId) return;
+  throw new AppError("You can only access your own student enrollments", 403);
+};
+
 const getStudents = async () => (await getStudentsRepository())[0];
 
 const getEnrollments = async (req) => {
   const studentId = positiveId(req.params.studentId, "student");
+  ensureStudentOwner(req, studentId);
   const [students] = await getStudentById(studentId);
   if (!students.length) throw new AppError("Student not found", 404);
   return (await getEnrollmentsRepository(studentId))[0];
@@ -31,6 +38,7 @@ const getEnrollments = async (req) => {
 const getStudentSubjects = async (req) => {
   const studentId = positiveId(req.params.studentId, "student");
   const enrollmentId = positiveId(req.params.enrollmentId, "enrollment");
+  ensureStudentOwner(req, studentId);
   const [enrollments] = await getEnrollment(studentId, enrollmentId);
   if (!enrollments.length) throw new AppError("Enrollment not found", 404);
   return (await getStudentSubjectsRepository(enrollmentId))[0];
@@ -39,6 +47,7 @@ const getStudentSubjects = async (req) => {
 const enrollSubject = async (req) => {
   const studentId = positiveId(req.params.studentId, "student");
   const enrollmentId = positiveId(req.params.enrollmentId, "enrollment");
+  ensureStudentOwner(req, studentId);
   try {
     const [result] = await enrollSubjectRepository(studentId, enrollmentId, req.body.subject_id, req.body.term);
     if (!result.affectedRows) throw new AppError("Active enrollment or class subject for this term not found", 404);
@@ -50,6 +59,7 @@ const enrollSubject = async (req) => {
 
 const enrollStudent = async (req) => {
   const studentId = positiveId(req.params.studentId, "student");
+  ensureStudentOwner(req, studentId);
 
   try {
     const [result] = await enrollStudentRepository(studentId, req.body.class_id);

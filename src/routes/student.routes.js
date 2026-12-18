@@ -7,12 +7,12 @@ const { validateBody } = require("../util");
 
 const router = Router();
 
-router.use(authenticate, authorize("admin"));
-router.get("/", getStudents);
-router.get("/:studentId/enrollments", getEnrollments);
-router.post("/:studentId/enrollments", validateBody(enrollmentSchema), enrollStudent);
-router.get("/:studentId/enrollments/:enrollmentId/subjects", getStudentSubjects);
-router.post("/:studentId/enrollments/:enrollmentId/subjects", validateBody(z.object({
+router.use(authenticate);
+router.get("/", authorize("admin"), getStudents);
+router.get("/:studentId/enrollments", authorize("admin", "student"), getEnrollments);
+router.post("/:studentId/enrollments", authorize("admin", "student"), validateBody(enrollmentSchema), enrollStudent);
+router.get("/:studentId/enrollments/:enrollmentId/subjects", authorize("admin", "student"), getStudentSubjects);
+router.post("/:studentId/enrollments/:enrollmentId/subjects", authorize("admin", "student"), validateBody(z.object({
   subject_id: z.number().int().positive(),
   term: z.enum(["first", "second", "third"]),
 }).strict()), enrollSubject);

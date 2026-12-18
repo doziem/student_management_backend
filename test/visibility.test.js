@@ -184,7 +184,7 @@ test("term filters and teacher result permissions follow each term's assignment"
   })).status, 404);
 });
 
-test("admins enroll students in classes and individual subjects with term boundaries", { skip: !port }, async () => {
+test("students and admins enroll students in classes and individual subjects with term boundaries", { skip: !port }, async () => {
   await pool.query(`INSERT INTO users (id, email, password_hash, role) VALUES (7, 'student3@test.invalid', 'x', 'student')`);
   await pool.query(`INSERT INTO students (id, user_id, admission_no, first_name, last_name) VALUES (3, 7, 'S3', 'Student', 'Three')`);
   await pool.query(`INSERT INTO classes (id, name, academic_year) VALUES (3, 'C', '2026/2027')`);
@@ -192,7 +192,7 @@ test("admins enroll students in classes and individual subjects with term bounda
   const post = (body) => ({ method: "POST", body: JSON.stringify(body) });
 
   assert.equal((await api("student3", "/students")).status, 403);
-  assert.equal((await api("student3", "/students/3/enrollments", post({ class_id: 1 }))).status, 403);
+  assert.equal((await api("student3", "/students/3/enrollments", post({ class_id: 999 }))).status, 404);
   assert.deepEqual((await api("student3", "/subjects")).body.subjects, []);
   const concurrent = await Promise.all([
     api("admin", "/students/3/enrollments", post({ class_id: 1 })),
@@ -212,8 +212,7 @@ test("admins enroll students in classes and individual subjects with term bounda
   assert.equal((await api("teacher2", "/results", post(result))).status, 404);
   assert.equal((await api("admin", endpoint, post({ subject_id: subjectId === 1 ? 2 : 1, term: "first" }))).status, 404);
   assert.equal((await api("admin", `/students/2/enrollments/${created.id}/subjects`, post({ subject_id: subjectId, term: "first" }))).status, 404);
-  assert.equal((await api("student3", endpoint, post({ subject_id: subjectId, term: "first" }))).status, 403);
-  assert.equal((await api("admin", endpoint, post({ subject_id: subjectId, term: "first" }))).status, 204);
+  assert.equal((await api("student3", endpoint, post({ subject_id: subjectId, term: "first" }))).status, 204);
   assert.equal((await api("admin", endpoint, post({ subject_id: subjectId, term: "first" }))).status, 409);
   assert.deepEqual((await api("student3", "/subjects?term=first")).body.subjects.map((s) => s.id), [subjectId]);
   assert.deepEqual((await api("student3", "/subjects?term=second")).body.subjects, []);
