@@ -94,13 +94,13 @@ backend during registration. Clients do not need to submit `admission_no` or
 `staff_no`; generated numbers use the `STU-<year>-<digits>` and
 `STF-<year>-<digits>` formats and are returned in the created profile.
 
-Authenticated admins can read all classes, subjects and results. Students can
-read their own enrollments' classes, subjects and results, including completed
-and withdrawn enrollments. Teachers can read classes where they are the form
-teacher or teach a subject, their assigned subjects, and results for subjects
-they teach in those classes. Individual-record endpoints enforce the same
-visibility rules. Only the teacher assigned to the class, subject and term may
-create, update or delete a result.
+All authenticated admins, teachers and students can list and read every class,
+including its subject assignments. Subject and result lists remain
+role-scoped: students see subjects and results for their own enrollments,
+including completed and withdrawn enrollments; teachers see their assigned
+subjects and results for subjects they teach. Individual subject and result
+endpoints enforce the same visibility rules. Only the teacher assigned to the
+class, subject and term may create, update or delete a result.
 
 Admins can list active teachers with `GET /teachers`, inspect a class's
 assignments with `GET /classes/:id/subjects`, and assign or replace a subject's
@@ -126,11 +126,11 @@ enrollments at `/students/:studentId/enrollments`, and list or add subject
 enrollments at `/students/:studentId/enrollments/:enrollmentId/subjects`.
 Class enrollment takes `{"class_id": 1}`; subject enrollment takes
 `{"subject_id": 1, "term": "first"}`. Subject enrollment requires an active
-class enrollment and a matching class-subject assignment for the term. Students
-may list their enrolled classes with `GET /classes` and view the subjects
-assigned to their own class with `GET /classes/:id/subjects`; they cannot view
-another student's class. Students may have only one active class per academic
-year. A class's academic year cannot be changed while it has active enrollments.
+class enrollment and a matching class-subject assignment for the term. All
+registered users may list classes with `GET /classes` and view a class's
+subject assignments with `GET /classes/:id/subjects`. Students may have only
+one active class per academic year. A class's academic year cannot be changed
+while it has active enrollments.
 
 Students see only individually enrolled subjects. The migration preserves
 existing access by enrolling students in their existing class assignments and

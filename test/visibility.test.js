@@ -122,19 +122,26 @@ async function api(role, endpoint, options = {}) {
   return { status: response.status, body: response.status === 204 ? null : await response.json() };
 }
 
-test("admins see all records, students and teachers only their own", { skip: !port }, async () => {
+test("class reads are open to registered roles while other records remain role-scoped", { skip: !port }, async () => {
   for (const [endpoint, key] of [["/classes", "classes"], ["/subjects", "subjects"], ["/results", "results"]]) {
     assert.deepEqual((await api("admin", endpoint)).body[key].map((item) => item.id).sort(), [1, 2]);
-    assert.deepEqual((await api("student", endpoint)).body[key].map((item) => item.id), [1]);
-    assert.deepEqual((await api("teacher", endpoint)).body[key].map((item) => item.id), [1]);
-    assert.deepEqual((await api("unlinked", endpoint)).body[key], []);
-    assert.equal((await api("student", `${endpoint}/2`)).status, 404);
-    assert.equal((await api("teacher", `${endpoint}/2`)).status, 404);
+    if (endpoint === "/classes") {
+      for (const role of ["student", "teacher", "unlinked"]) {
+        assert.deepEqual((await api(role, endpoint)).body[key].map((item) => item.id).sort(), [1, 2]);
+        assert.equal((await api(role, `${endpoint}/2`)).status, 200);
+      }
+    } else {
+      assert.deepEqual((await api("student", endpoint)).body[key].map((item) => item.id), [1]);
+      assert.deepEqual((await api("teacher", endpoint)).body[key].map((item) => item.id), [1]);
+      assert.deepEqual((await api("unlinked", endpoint)).body[key], []);
+      assert.equal((await api("student", `${endpoint}/2`)).status, 404);
+      assert.equal((await api("teacher", `${endpoint}/2`)).status, 404);
+    }
   }
 
   assert.deepEqual((await api("admin", "/classes?search=A")).body.classes.map((item) => item.id), [1]);
   assert.deepEqual((await api("student", "/classes?search=B")).body.classes.map((item) => item.id), [2]);
-  assert.deepEqual((await api("teacher", "/classes?search=B")).body.classes, []);
+  assert.deepEqual((await api("teacher", "/classes?search=B")).body.classes.map((item) => item.id), [2]);
   assert.deepEqual((await api("admin", "/subjects?search=MTH")).body.subjects.map((item) => item.id), [1]);
   assert.deepEqual((await api("student", "/subjects?search=Math")).body.subjects, []);
   assert.ok((await api("teacher2", "/subjects?search=ART")).body.subjects.some((item) => item.id === 2));
@@ -169,13 +176,14 @@ test("only admins can list teachers and assign subjects to classes", { skip: !po
   assert.equal((await api("student", "/teachers")).status, 403);
   assert.equal((await api("teacher", "/teachers")).status, 403);
   const studentClasses = await api("student", "/classes");
-  assert.deepEqual(studentClasses.body.classes.map((classData) => classData.id), [1]);
+  assert.deepEqual(studentClasses.body.classes.map((classData) => classData.id).sort(), [1, 2]);
   const studentAssignments = await api("student", "/classes/1/subjects");
   assert.equal(studentAssignments.status, 200);
   assert.ok(studentAssignments.body.assignments.some(
     (assignment) => assignment.subject_id === 1 && assignment.subject_name === "Math",
   ));
-  assert.equal((await api("student", "/classes/2/subjects")).status, 404);
+  assert.equal((await api("student", "/classes/2/subjects")).status, 200);
+  assert.equal((await api("teacher", "/classes/2/subjects")).status, 200);
   const options = { method: "PUT", body: JSON.stringify({ teacher_id: 2, term: "first" }) };
   assert.equal((await api("teacher", "/classes/1/subjects/1", options)).status, 403);
   assert.equal((await api("admin", "/classes/1/subjects/1", options)).status, 204);

@@ -17,19 +17,10 @@ const getClassById = (id) =>
 
 const getVisibleClasses = (user, id, searchPattern) => {
     const params = [];
-    let access;
-    if (user.role === "admin") {
-        access = "1 = 1";
-    } else if (user.role === "student") {
-        access = "EXISTS (SELECT 1 FROM enrollments e WHERE e.class_id = c.id AND e.student_id = ?)";
-        params.push(user.student_id);
-    } else if (user.role === "teacher") {
-        access = `(c.form_teacher_id = ? OR EXISTS
-            (SELECT 1 FROM class_subjects cs WHERE cs.class_id = c.id AND cs.teacher_id = ?))`;
-        params.push(user.teacher_id, user.teacher_id);
-    } else {
+    if (!["admin", "student", "teacher"].includes(user.role)) {
         throw new Error("Unsupported user role");
     }
+    const access = "1 = 1";
     const search = searchPattern === undefined
         ? ""
         : " AND (c.name LIKE ? ESCAPE '!' OR c.academic_year LIKE ? ESCAPE '!')";
