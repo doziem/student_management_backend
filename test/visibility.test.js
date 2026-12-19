@@ -168,7 +168,14 @@ test("only admins can list teachers and assign subjects to classes", { skip: !po
   assert.deepEqual(teachers.body.teachers.map((teacher) => teacher.id), [1, 2]);
   assert.equal((await api("student", "/teachers")).status, 403);
   assert.equal((await api("teacher", "/teachers")).status, 403);
-  assert.equal((await api("student", "/classes/1/subjects")).status, 403);
+  const studentClasses = await api("student", "/classes");
+  assert.deepEqual(studentClasses.body.classes.map((classData) => classData.id), [1]);
+  const studentAssignments = await api("student", "/classes/1/subjects");
+  assert.equal(studentAssignments.status, 200);
+  assert.ok(studentAssignments.body.assignments.some(
+    (assignment) => assignment.subject_id === 1 && assignment.subject_name === "Math",
+  ));
+  assert.equal((await api("student", "/classes/2/subjects")).status, 404);
   const options = { method: "PUT", body: JSON.stringify({ teacher_id: 2, term: "first" }) };
   assert.equal((await api("teacher", "/classes/1/subjects/1", options)).status, 403);
   assert.equal((await api("admin", "/classes/1/subjects/1", options)).status, 204);

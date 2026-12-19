@@ -18,7 +18,7 @@ const router = Router();
 router.use(authenticate);
 
 router.get("/", getClasses);
-router.get("/:id/subjects", authorize("admin"), getClassSubjects);
+router.get("/:id/subjects", authorize("admin", "student"), getClassSubjects);
 router.put(
     "/:id/subjects/:subjectId",
     authorize("admin"),

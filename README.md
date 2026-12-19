@@ -122,8 +122,10 @@ enrollments at `/students/:studentId/enrollments/:enrollmentId/subjects`.
 Class enrollment takes `{"class_id": 1}`; subject enrollment takes
 `{"subject_id": 1, "term": "first"}`. Subject enrollment requires an active
 class enrollment and a matching class-subject assignment for the term. Students
-may have only one active class per academic year. A class's academic year cannot
-be changed while it has active enrollments.
+may list their enrolled classes with `GET /classes` and view the subjects
+assigned to their own class with `GET /classes/:id/subjects`; they cannot view
+another student's class. Students may have only one active class per academic
+year. A class's academic year cannot be changed while it has active enrollments.
 
 Students see only individually enrolled subjects. The migration preserves
 existing access by enrolling students in their existing class assignments and
