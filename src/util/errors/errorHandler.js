@@ -1,4 +1,5 @@
 const AppError = require("./Apperror");
+const logger = require("../logger/logger");
 
 function errorHandler(err, _req, res, _next) {
   if (err instanceof AppError) {
@@ -8,7 +9,7 @@ function errorHandler(err, _req, res, _next) {
     });
   }
 
-  //   Logger.error
+  logger.error({ err }, "Unhandled request error");
 
   return res.status(500).json({
     success: false,

@@ -6,7 +6,7 @@ const { getPagination, paginationMetadata } = require("../util/pagination");
 const getResults = async (req) => {
     const searchPattern = getSearchPattern(req.query.search);
     const pagination = getPagination(req.query);
-    const [[result]] = await resultRepository.getVisibleResults(
+    const [result] = await resultRepository.getVisibleResults(
         req.user,
         undefined,
         searchPattern,
@@ -17,7 +17,7 @@ const getResults = async (req) => {
 
 const getResultOptions = async (req) => {
     const pagination = getPagination(req.query);
-    const [[result]] = await resultRepository.getResultOptions(req.user.teacher_id, pagination);
+    const [result] = await resultRepository.getResultOptions(req.user.teacher_id, pagination);
     return { rows: result.rows, pagination: paginationMetadata(pagination, result.total) };
 };
 

@@ -31,7 +31,7 @@ const ensureStudentOwner = (req, studentId) => {
 
 const getStudents = async (req) => {
   const pagination = getPagination(req.query);
-  const [[result]] = await getStudentsRepository(pagination);
+  const [result] = await getStudentsRepository(pagination);
   return { rows: result.rows, pagination: paginationMetadata(pagination, result.total) };
 };
 
@@ -41,7 +41,7 @@ const getEnrollments = async (req) => {
   const [students] = await getStudentById(studentId);
   if (!students.length) throw new AppError("Student not found", 404);
   const pagination = getPagination(req.query);
-  const [[result]] = await getEnrollmentsRepository(studentId, pagination);
+  const [result] = await getEnrollmentsRepository(studentId, pagination);
   return { rows: result.rows, pagination: paginationMetadata(pagination, result.total) };
 };
 
@@ -52,7 +52,7 @@ const getStudentSubjects = async (req) => {
   const [enrollments] = await getEnrollment(studentId, enrollmentId);
   if (!enrollments.length) throw new AppError("Enrollment not found", 404);
   const pagination = getPagination(req.query);
-  const [[result]] = await getStudentSubjectsRepository(enrollmentId, pagination);
+  const [result] = await getStudentSubjectsRepository(enrollmentId, pagination);
   return { rows: result.rows, pagination: paginationMetadata(pagination, result.total) };
 };
 
@@ -65,7 +65,7 @@ const getAvailableSubjects = async (req) => {
     throw new AppError("Active enrollment not found", 404);
   }
   const pagination = getPagination(req.query);
-  const [[result]] = await getAvailableSubjectsRepository(studentId, enrollmentId, pagination);
+  const [result] = await getAvailableSubjectsRepository(studentId, enrollmentId, pagination);
   return { rows: result.rows, pagination: paginationMetadata(pagination, result.total) };
 };
 

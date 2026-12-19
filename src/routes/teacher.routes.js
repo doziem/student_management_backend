@@ -7,7 +7,7 @@ const router = Router();
 
 router.get("/", authenticate, authorize("admin"), async (req, res) => {
   const pagination = getPagination(req.query);
-  const [[result]] = await getTeachers(pagination);
+  const [result] = await getTeachers(pagination);
   res.json({
     teachers: result.rows,
     pagination: paginationMetadata(pagination, result.total),

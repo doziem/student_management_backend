@@ -10,7 +10,7 @@ const getSubjects = async (req) => {
     }
     const searchPattern = getSearchPattern(req.query.search);
     const pagination = getPagination(req.query);
-    const [[result]] = await subjectRepository.getVisibleSubjects(
+    const [result] = await subjectRepository.getVisibleSubjects(
         req.user,
         undefined,
         term,
