@@ -2,7 +2,6 @@ require("./config/env").loadEnv();
 
 const express = require("express");
 const cors = require("cors");
-const { successResponse } = require("./util");
 
 const authRoutes = require("./routes/auth.routes");
 const studentRoutes = require("./routes/student.routes");
@@ -20,16 +19,20 @@ const allowedOrigins = (process.env.CORS_ORIGIN || "")
 
 app.use(cors({ origin: allowedOrigins }));
 app.use(express.json());
+
+app.get("/health", (_request, response) => {
+  response.status(200).json({
+    success: true,
+    data: "Student management backend is running.",
+  });
+});
+
 app.use("/auth", authRoutes);
 app.use("/students", studentRoutes);
 app.use("/subjects", subjectRoutes);
 app.use("/classes", classRoutes);
 app.use("/results", resultRoutes);
 app.use("/teachers", teacherRoutes);
-
-app.get("/health", (_request, response) => {
-  successResponse(response, "Student management backend is running.");
-});
 
 app.use(require("./util").errorHandler);
 
