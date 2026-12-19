@@ -78,6 +78,18 @@ const getStudentSubjects = (enrollmentId) =>
     FROM student_subjects ss JOIN subjects s ON s.id = ss.subject_id
     WHERE ss.enrollment_id = ? ORDER BY FIELD(ss.term, 'first', 'second', 'third'), s.name`, [enrollmentId]);
 
+const getAvailableSubjects = (studentId, enrollmentId) =>
+  pool.execute(`SELECT cs.subject_id, cs.term, s.name AS subject_name, s.code AS subject_code
+    FROM enrollments e
+    JOIN class_subjects cs ON cs.class_id = e.class_id
+    JOIN subjects s ON s.id = cs.subject_id
+    WHERE e.id = ? AND e.student_id = ? AND e.status = 'active'
+      AND NOT EXISTS (
+        SELECT 1 FROM student_subjects ss
+        WHERE ss.enrollment_id = e.id AND ss.subject_id = cs.subject_id AND ss.term = cs.term
+      )
+    ORDER BY FIELD(cs.term, 'first', 'second', 'third'), s.name`, [enrollmentId, studentId]);
+
 const enrollSubject = (studentId, enrollmentId, subjectId, term) =>
   pool.execute(`INSERT INTO student_subjects (enrollment_id, subject_id, term)
     SELECT e.id, cs.subject_id, cs.term FROM enrollments e
@@ -96,6 +108,7 @@ module.exports = {
   enrollStudent,
   getEnrollment,
   getStudentSubjects,
+  getAvailableSubjects,
   enrollSubject,
   getStudentById,
 };

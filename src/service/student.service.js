@@ -7,6 +7,7 @@ const {
   getEnrollments: getEnrollmentsRepository,
   getEnrollment,
   getStudentSubjects: getStudentSubjectsRepository,
+  getAvailableSubjects: getAvailableSubjectsRepository,
   enrollSubject: enrollSubjectRepository,
 } = require("../repository/student.repository");
 const { AppError } = require("../util");
@@ -42,6 +43,17 @@ const getStudentSubjects = async (req) => {
   const [enrollments] = await getEnrollment(studentId, enrollmentId);
   if (!enrollments.length) throw new AppError("Enrollment not found", 404);
   return (await getStudentSubjectsRepository(enrollmentId))[0];
+};
+
+const getAvailableSubjects = async (req) => {
+  const studentId = positiveId(req.params.studentId, "student");
+  const enrollmentId = positiveId(req.params.enrollmentId, "enrollment");
+  ensureStudentOwner(req, studentId);
+  const [enrollments] = await getEnrollment(studentId, enrollmentId);
+  if (!enrollments.length || enrollments[0].status !== "active") {
+    throw new AppError("Active enrollment not found", 404);
+  }
+  return (await getAvailableSubjectsRepository(studentId, enrollmentId))[0];
 };
 
 const enrollSubject = async (req) => {
@@ -107,4 +119,12 @@ const createStudent = async (req) => {
   return rows[0];
 };
 
-module.exports = { createStudent, enrollStudent, getStudents, getEnrollments, getStudentSubjects, enrollSubject };
+module.exports = {
+  createStudent,
+  enrollStudent,
+  getStudents,
+  getEnrollments,
+  getStudentSubjects,
+  getAvailableSubjects,
+  enrollSubject,
+};
