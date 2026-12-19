@@ -1,12 +1,14 @@
 const { AppError } = require("../util");
 const subjectRepository = require("../repository/subject.repository");
+const { getSearchPattern } = require("../util/search");
 
 const getSubjects = async (req) => {
     const { term } = req.query;
     if (term !== undefined && !["first", "second", "third"].includes(term)) {
         throw new AppError("Invalid term", 400);
     }
-    const [rows] = await subjectRepository.getVisibleSubjects(req.user, undefined, term);
+    const searchPattern = getSearchPattern(req.query.search);
+    const [rows] = await subjectRepository.getVisibleSubjects(req.user, undefined, term, searchPattern);
     return rows;
 };
 

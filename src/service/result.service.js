@@ -1,8 +1,10 @@
 const { AppError } = require("../util");
 const resultRepository = require("../repository/result.repository");
+const { getSearchPattern } = require("../util/search");
 
 const getResults = async (req) => {
-    const [rows] = await resultRepository.getVisibleResults(req.user);
+    const searchPattern = getSearchPattern(req.query.search);
+    const [rows] = await resultRepository.getVisibleResults(req.user, undefined, searchPattern);
     return rows;
 };
 

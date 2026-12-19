@@ -14,7 +14,7 @@ const getSubjectById = (id) =>
         [id],
     );
 
-const getVisibleSubjects = (user, id, term) => {
+const getVisibleSubjects = (user, id, term, searchPattern) => {
     const params = [];
     let access;
     if (user.role === "admin") {
@@ -35,10 +35,14 @@ const getVisibleSubjects = (user, id, term) => {
     } else {
         throw new Error("Unsupported user role");
     }
+    const search = searchPattern === undefined
+        ? ""
+        : " AND (s.name LIKE ? ESCAPE '!' OR s.code LIKE ? ESCAPE '!')";
+    if (searchPattern !== undefined) params.push(searchPattern, searchPattern);
     if (id !== undefined) params.push(id);
     return pool.execute(
         `SELECT s.id, s.name, s.code, s.term, s.created_at, s.updated_at
-         FROM subjects s WHERE ${access}${id !== undefined ? " AND s.id = ?" : ""}
+         FROM subjects s WHERE ${access}${search}${id !== undefined ? " AND s.id = ?" : ""}
          ORDER BY s.name`,
         params,
     );

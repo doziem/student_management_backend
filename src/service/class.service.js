@@ -1,8 +1,10 @@
 const { AppError } = require("../util");
 const classRepository = require("../repository/class.repository");
+const { getSearchPattern } = require("../util/search");
 
 const getClasses = async (req) => {
-    const [rows] = await classRepository.getVisibleClasses(req.user);
+    const searchPattern = getSearchPattern(req.query.search);
+    const [rows] = await classRepository.getVisibleClasses(req.user, undefined, searchPattern);
     return rows;
 };
 

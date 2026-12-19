@@ -131,6 +131,18 @@ test("admins see all records, students and teachers only their own", { skip: !po
     assert.equal((await api("student", `${endpoint}/2`)).status, 404);
     assert.equal((await api("teacher", `${endpoint}/2`)).status, 404);
   }
+
+  assert.deepEqual((await api("admin", "/classes?search=A")).body.classes.map((item) => item.id), [1]);
+  assert.deepEqual((await api("student", "/classes?search=B")).body.classes.map((item) => item.id), [2]);
+  assert.deepEqual((await api("teacher", "/classes?search=B")).body.classes, []);
+  assert.deepEqual((await api("admin", "/subjects?search=MTH")).body.subjects.map((item) => item.id), [1]);
+  assert.deepEqual((await api("student", "/subjects?search=Math")).body.subjects, []);
+  assert.ok((await api("teacher2", "/subjects?search=ART")).body.subjects.some((item) => item.id === 2));
+  assert.ok((await api("admin", "/results?search=Art")).body.results.every((item) => item.subject_name === "Art"));
+  assert.ok((await api("student", "/results?search=Art")).body.results.every((item) => item.subject_name === "Art"));
+  assert.ok((await api("teacher2", "/results?search=Art")).body.results.every((item) => item.subject_name === "Art"));
+  assert.ok((await api("teacher", "/results?search=Art")).body.results.every((item) => item.subject_name !== "Art"));
+  assert.equal((await api("admin", `/classes?search=${"x".repeat(101)}`)).status, 400);
 });
 
 test("teachers cannot create or change results outside their assignments", { skip: !port }, async () => {

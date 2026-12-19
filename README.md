@@ -104,6 +104,13 @@ teacher with `PUT /classes/:id/subjects/:subjectId` using
 subject and term (`first`, `second` or `third`). `GET /subjects?term=first`
 limits the role-scoped list to subjects assigned in that term. Teacher result
 access also follows the assignment for the result's term.
+Admins, teachers and students can filter their visible class, subject and result
+lists with an optional `search` query parameter (for example,
+`GET /results?search=math`). Class search matches class name or academic year;
+subject search matches name or code; result search matches subject, class,
+academic year, student name or admission number, exam type, term or score.
+Searches are case-insensitive where supported by the database collation and
+limited to 100 characters.
 
 Each subject also has its own `term` (`first`, `second` or `third`), required
 in the `POST /subjects` and `PUT /subjects/:id` bodies and returned by every

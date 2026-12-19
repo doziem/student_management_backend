@@ -29,7 +29,7 @@ const getResultOptions = (teacherId) =>
         [teacherId],
     );
 
-const getVisibleResults = (user, id) => {
+const getVisibleResults = (user, id, searchPattern) => {
     const params = [];
     let access;
     if (user.role === "admin") {
@@ -45,6 +45,14 @@ const getVisibleResults = (user, id) => {
     } else {
         throw new Error("Unsupported user role");
     }
+    const search = searchPattern === undefined
+        ? ""
+        : ` AND (s.name LIKE ? ESCAPE '!' OR c.name LIKE ? ESCAPE '!'
+            OR c.academic_year LIKE ? ESCAPE '!' OR st.first_name LIKE ? ESCAPE '!'
+            OR st.last_name LIKE ? ESCAPE '!' OR st.admission_no LIKE ? ESCAPE '!'
+            OR r.exam_type LIKE ? ESCAPE '!' OR r.term LIKE ? ESCAPE '!'
+            OR CAST(r.score AS CHAR) LIKE ? ESCAPE '!')`;
+    if (searchPattern !== undefined) params.push(...Array(9).fill(searchPattern));
     if (id !== undefined) params.push(id);
     return pool.execute(
         `SELECT r.id, r.enrollment_id, r.subject_id, r.term, r.exam_type, r.score,
@@ -54,7 +62,7 @@ const getVisibleResults = (user, id) => {
          FROM results r JOIN enrollments e ON e.id = r.enrollment_id
          JOIN subjects s ON s.id = r.subject_id JOIN classes c ON c.id = e.class_id
          JOIN students st ON st.id = e.student_id
-         WHERE ${access}${id !== undefined ? " AND r.id = ?" : ""}
+         WHERE ${access}${search}${id !== undefined ? " AND r.id = ?" : ""}
          ORDER BY r.created_at DESC`,
         params,
     );

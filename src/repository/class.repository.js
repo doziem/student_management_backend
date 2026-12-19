@@ -15,7 +15,7 @@ const getClassById = (id) =>
         [id],
     );
 
-const getVisibleClasses = (user, id) => {
+const getVisibleClasses = (user, id, searchPattern) => {
     const params = [];
     let access;
     if (user.role === "admin") {
@@ -30,10 +30,14 @@ const getVisibleClasses = (user, id) => {
     } else {
         throw new Error("Unsupported user role");
     }
+    const search = searchPattern === undefined
+        ? ""
+        : " AND (c.name LIKE ? ESCAPE '!' OR c.academic_year LIKE ? ESCAPE '!')";
+    if (searchPattern !== undefined) params.push(searchPattern, searchPattern);
     if (id !== undefined) params.push(id);
     return pool.execute(
         `SELECT c.id, c.name, c.academic_year, c.form_teacher_id, c.created_at, c.updated_at
-         FROM classes c WHERE ${access}${id !== undefined ? " AND c.id = ?" : ""}
+         FROM classes c WHERE ${access}${search}${id !== undefined ? " AND c.id = ?" : ""}
          ORDER BY c.academic_year DESC, c.name`,
         params,
     );
