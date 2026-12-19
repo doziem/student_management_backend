@@ -5,6 +5,8 @@ const {
 const { getUserByEmail } = require("../repository/user.repository");
 const { AppError } = require("../util");
 const bcrypt = require("bcryptjs");
+const { pool } = require("../config/db");
+const { createUniqueNumber } = require("../scripts/generator");
 
 const nullIfUndefined = (value) => value ?? null;
 
@@ -19,18 +21,21 @@ const createTeacher = async (req) => {
   const passwordHash = await bcrypt.hash(requestBody.password, 12);
   let id;
   try {
-    id = await insertTeacherWithUser({
-      email: requestBody.email,
-      passwordHash,
-      staffNo: requestBody.staff_no,
-      firstName: requestBody.first_name,
-      lastName: requestBody.last_name,
-      phone: nullIfUndefined(requestBody.phone),
-      qualification: nullIfUndefined(requestBody.qualification),
-    });
+    const created = await createUniqueNumber("staff", pool, (staffNo) =>
+      insertTeacherWithUser({
+        email: requestBody.email,
+        passwordHash,
+        staffNo,
+        firstName: requestBody.first_name,
+        lastName: requestBody.last_name,
+        phone: nullIfUndefined(requestBody.phone),
+        qualification: nullIfUndefined(requestBody.qualification),
+      }),
+    );
+    id = created.result;
   } catch (error) {
     if (error.code === "ER_DUP_ENTRY") {
-      throw new AppError("Email or staff number is already in use", 409);
+      throw new AppError("Email is already in use", 409);
     }
     throw error;
   }

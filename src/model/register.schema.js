@@ -9,7 +9,7 @@ const teacherSchema = z
   .object({
     ...credentialsSchema,
     role: z.literal("teacher"),
-    staff_no: z.string().trim().min(1, "Staff number is required"),
+    staff_no: z.string().trim().optional(),
     first_name: z.string().trim().min(1, "First name is required"),
     last_name: z.string().trim().min(1, "Last name is required"),
     phone: z.string().trim().optional(),
@@ -21,7 +21,7 @@ const studentSchema = z
   .object({
     ...credentialsSchema,
     role: z.literal("student"),
-    admission_no: z.string().trim().min(1, "Admission number is required"),
+    admission_no: z.string().trim().optional(),
     first_name: z.string().trim().min(1, "First name is required"),
     last_name: z.string().trim().min(1, "Last name is required"),
     gender: z.enum(["male", "female", "others"]).optional(),
