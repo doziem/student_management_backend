@@ -8,4 +8,8 @@ const subjectSchema = z
     })
     .strict();
 
-module.exports = { subjectSchema };
+const studentSubjectSchema = z.object({
+    subject_id: z.number().int().positive(),
+    term: z.enum(["first", "second", "third"]),
+}).strict();
+module.exports = { subjectSchema,studentSubjectSchema };

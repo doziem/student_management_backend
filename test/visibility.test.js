@@ -207,13 +207,25 @@ test("students and admins enroll students in classes and individual subjects wit
 
   const subjectId = created.class_id === 1 ? 1 : 2;
   const endpoint = `/students/3/enrollments/${created.id}/subjects`;
+  const availableEndpoint = `/students/3/enrollments/${created.id}/available-subjects`;
   const result = { enrollment_id: created.id, subject_id: subjectId, term: "first", exam_type: "test", score: 50, max_score: 100 };
+  assert.deepEqual((await api("student3", endpoint)).body.subjects, []);
+  assert.ok((await api("student3", availableEndpoint)).body.subjects.some(
+    (subject) => subject.subject_id === subjectId && subject.term === "first",
+  ));
+  assert.equal((await api("student", endpoint)).status, 403);
   assert.equal((await api("admin", "/results", post(result))).status, 403);
   assert.equal((await api("teacher2", "/results", post(result))).status, 404);
   assert.equal((await api("admin", endpoint, post({ subject_id: subjectId === 1 ? 2 : 1, term: "first" }))).status, 404);
   assert.equal((await api("admin", `/students/2/enrollments/${created.id}/subjects`, post({ subject_id: subjectId, term: "first" }))).status, 404);
   assert.equal((await api("student3", endpoint, post({ subject_id: subjectId, term: "first" }))).status, 204);
   assert.equal((await api("admin", endpoint, post({ subject_id: subjectId, term: "first" }))).status, 409);
+  assert.ok((await api("student3", endpoint)).body.subjects.some(
+    (subject) => subject.subject_id === subjectId && subject.term === "first",
+  ));
+  assert.ok(!(await api("student3", availableEndpoint)).body.subjects.some(
+    (subject) => subject.subject_id === subjectId && subject.term === "first",
+  ));
   assert.deepEqual((await api("student3", "/subjects?term=first")).body.subjects.map((s) => s.id), [subjectId]);
   assert.deepEqual((await api("student3", "/subjects?term=second")).body.subjects, []);
   assert.equal((await api("student3", "/results/options")).status, 403);
