@@ -10,6 +10,10 @@ metadata for collection endpoints. List endpoints accept `page` (default 1)
 and `limit` (default 20, maximum 100) and return a `pagination` object with
 `page`, `limit`, `total`, and `totalPages`.
 
+`GET /health` verifies database connectivity with a `SELECT 1` query and
+returns HTTP 503 if the database is unavailable. `GET /health/live` checks
+only that the API process is responding.
+
 ## MySQL
 
 `.env` contains sensitive information.

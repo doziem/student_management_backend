@@ -56,7 +56,7 @@ The source is organized by responsibility:
 | `test` | Node test-runner unit and optional database-backed tests |
 
 Routes are mounted at `/auth`, `/students`, `/teachers`, `/classes`,
-`/subjects`, and `/results`. `/health` is mounted directly on the app.
+`/subjects`, and `/results`. Health endpoints are mounted at `/health`.
 
 ## Getting started
 
@@ -104,8 +104,9 @@ Check that the web process is responding:
 curl http://localhost:3000/health
 ```
 
-The health endpoint confirms the HTTP server is up; it does not check database
-connectivity.
+`GET /health` runs `SELECT 1` against the configured database. It returns HTTP
+200 when the database is reachable and HTTP 503 when the check fails.
+`GET /health/live` checks only that the HTTP server is responding.
 
 ### Create the first admin
 
@@ -340,8 +341,17 @@ Invalid credentials return `401`; a disabled account returns `403`.
 
 #### `GET /health`
 
-Does not require authentication. Returns a success envelope indicating that
-the HTTP server is running; it does not perform a database health check.
+Does not require authentication. Runs `SELECT 1` against the configured
+database. Returns HTTP 200 with `{"success":true,"data":{"status":"ok","database":"connected"}}`
+when the query succeeds, or HTTP 503 with
+`{"success":false,"message":"Database unavailable"}` if it fails. Database
+failure details are written to the server log, not exposed to the caller.
+
+#### `GET /health/live`
+
+Does not require authentication and does not query the database. Returns HTTP
+200 when the application process can serve requests. Use `/health/live` for
+liveness checks and `/health` for database-aware readiness checks.
 
 ### Classes
 
@@ -648,8 +658,8 @@ and [Render outbound IP documentation](https://render.com/docs/outbound-ip-addre
 - A student's unique enrollment per class prevents creating a second
   enrollment for that same class even after the prior enrollment becomes
   completed or withdrawn.
-- The health endpoint checks only that the HTTP server responds, not that the
-  database is healthy.
+- `/health` checks both HTTP handling and database connectivity;
+  `/health/live` checks only HTTP liveness.
 - Profile and password-change service functions exist but are not currently
   connected to HTTP routes.
 - CORS origins are configured using `CORS_ORIGIN`; verify that the variable is
