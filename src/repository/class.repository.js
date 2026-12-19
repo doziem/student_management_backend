@@ -1,5 +1,6 @@
 const { pool, withTransaction } = require("../config/db");
 const { AppError } = require("../util");
+const { paginateQuery } = require("./pagination");
 
 const CLASS_COLUMNS =
     "id, name, academic_year, form_teacher_id, created_at, updated_at";
@@ -15,7 +16,7 @@ const getClassById = (id) =>
         [id],
     );
 
-const getVisibleClasses = (user, id, searchPattern) => {
+const getVisibleClasses = (user, id, searchPattern, pagination) => {
     const params = [];
     if (!["admin", "student", "teacher"].includes(user.role)) {
         throw new Error("Unsupported user role");
@@ -26,12 +27,14 @@ const getVisibleClasses = (user, id, searchPattern) => {
         : " AND (c.name LIKE ? ESCAPE '!' OR c.academic_year LIKE ? ESCAPE '!')";
     if (searchPattern !== undefined) params.push(searchPattern, searchPattern);
     if (id !== undefined) params.push(id);
-    return pool.execute(
-        `SELECT c.id, c.name, c.academic_year, c.form_teacher_id, c.created_at, c.updated_at
-         FROM classes c WHERE ${access}${search}${id !== undefined ? " AND c.id = ?" : ""}
-         ORDER BY c.academic_year DESC, c.name`,
-        params,
-    );
+    const where = `FROM classes c WHERE ${access}${search}${id !== undefined ? " AND c.id = ?" : ""}`;
+    const select = `SELECT c.id, c.name, c.academic_year, c.form_teacher_id, c.created_at, c.updated_at
+         ${where} ORDER BY c.academic_year DESC, c.name`;
+    if (pagination) {
+        return paginateQuery(pool, select, `SELECT COUNT(*) AS total ${where}`, params, pagination)
+            .then(({ rows, total }) => [{ rows, total }]);
+    }
+    return pool.execute(select, params);
 };
 
 const createClass = (name, academicYear, formTeacherId) =>
@@ -58,16 +61,20 @@ const updateClass = (id, name, academicYear, formTeacherId) =>
 const deleteClass = (id) =>
     pool.execute("DELETE FROM classes WHERE id = ?", [id]);
 
-const getClassSubjects = (classId) =>
-    pool.execute(
-        `SELECT cs.subject_id, cs.teacher_id, cs.term, s.name AS subject_name, s.code AS subject_code,
-                t.first_name AS teacher_first_name, t.last_name AS teacher_last_name
-         FROM class_subjects cs
+const getClassSubjects = (classId, pagination) => {
+    const where = `FROM class_subjects cs
          JOIN subjects s ON s.id = cs.subject_id
          LEFT JOIN teachers t ON t.id = cs.teacher_id
-         WHERE cs.class_id = ? ORDER BY FIELD(cs.term, 'first', 'second', 'third'), s.name`,
-        [classId],
-    );
+         WHERE cs.class_id = ?`;
+    const select = `SELECT cs.subject_id, cs.teacher_id, cs.term, s.name AS subject_name, s.code AS subject_code,
+                t.first_name AS teacher_first_name, t.last_name AS teacher_last_name
+         ${where} ORDER BY FIELD(cs.term, 'first', 'second', 'third'), s.name`;
+    if (pagination) {
+        return paginateQuery(pool, select, `SELECT COUNT(*) AS total ${where}`, [classId], pagination)
+            .then(({ rows, total }) => [{ rows, total }]);
+    }
+    return pool.execute(select, [classId]);
+};
 
 const assignSubject = (classId, subjectId, teacherId, term) =>
     pool.execute(

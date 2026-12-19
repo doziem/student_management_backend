@@ -1,13 +1,13 @@
 const resultService = require("../service/result.service");
 
 const getResults = async (req, res) => {
-    const results = await resultService.getResults(req);
-    res.json({ results });
+    const { rows: results, pagination } = await resultService.getResults(req);
+    res.json({ results, pagination });
 };
 
 const getResultOptions = async (req, res) => {
-    const options = await resultService.getResultOptions(req);
-    res.json({ options });
+    const { rows: options, pagination } = await resultService.getResultOptions(req);
+    res.json({ options, pagination });
 };
 
 const getResult = async (req, res) => {

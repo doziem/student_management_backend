@@ -1,16 +1,24 @@
 const { AppError } = require("../util");
 const resultRepository = require("../repository/result.repository");
 const { getSearchPattern } = require("../util/search");
+const { getPagination, paginationMetadata } = require("../util/pagination");
 
 const getResults = async (req) => {
     const searchPattern = getSearchPattern(req.query.search);
-    const [rows] = await resultRepository.getVisibleResults(req.user, undefined, searchPattern);
-    return rows;
+    const pagination = getPagination(req.query);
+    const [[result]] = await resultRepository.getVisibleResults(
+        req.user,
+        undefined,
+        searchPattern,
+        pagination,
+    );
+    return { rows: result.rows, pagination: paginationMetadata(pagination, result.total) };
 };
 
 const getResultOptions = async (req) => {
-    const [rows] = await resultRepository.getResultOptions(req.user.teacher_id);
-    return rows;
+    const pagination = getPagination(req.query);
+    const [[result]] = await resultRepository.getResultOptions(req.user.teacher_id, pagination);
+    return { rows: result.rows, pagination: paginationMetadata(pagination, result.total) };
 };
 
 const getResult = async (req) => {

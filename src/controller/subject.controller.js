@@ -1,8 +1,8 @@
 const subjectService = require("../service/subject.service");
 
 const getSubjects = async (req, res) => {
-    const subjects = await subjectService.getSubjects(req);
-    res.json({ subjects });
+    const { rows: subjects, pagination } = await subjectService.getSubjects(req);
+    res.json({ subjects, pagination });
 };
 
 const getSubject = async (req, res) => {

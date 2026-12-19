@@ -1,8 +1,8 @@
 const classService = require("../service/class.service");
 
 const getClasses = async (req, res) => {
-    const classes = await classService.getClasses(req);
-    res.json({ classes });
+    const { rows: classes, pagination } = await classService.getClasses(req);
+    res.json({ classes, pagination });
 };
 
 const getClass = async (req, res) => {
@@ -26,8 +26,8 @@ const deleteClass = async (req, res) => {
 };
 
 const getClassSubjects = async (req, res) => {
-    const assignments = await classService.getClassSubjects(req);
-    res.json({ assignments });
+    const { rows: assignments, pagination } = await classService.getClassSubjects(req);
+    res.json({ assignments, pagination });
 };
 
 const assignSubject = async (req, res) => {

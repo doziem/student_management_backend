@@ -1,4 +1,5 @@
 const { pool } = require("../config/db");
+const { paginateQuery } = require("./pagination");
 
 const SUBJECT_COLUMNS =
     "id, name, code, term, created_at, updated_at";
@@ -14,7 +15,7 @@ const getSubjectById = (id) =>
         [id],
     );
 
-const getVisibleSubjects = (user, id, term, searchPattern) => {
+const getVisibleSubjects = (user, id, term, searchPattern, pagination) => {
     const params = [];
     let access;
     if (user.role === "admin") {
@@ -40,12 +41,14 @@ const getVisibleSubjects = (user, id, term, searchPattern) => {
         : " AND (s.name LIKE ? ESCAPE '!' OR s.code LIKE ? ESCAPE '!')";
     if (searchPattern !== undefined) params.push(searchPattern, searchPattern);
     if (id !== undefined) params.push(id);
-    return pool.execute(
-        `SELECT s.id, s.name, s.code, s.term, s.created_at, s.updated_at
-         FROM subjects s WHERE ${access}${search}${id !== undefined ? " AND s.id = ?" : ""}
-         ORDER BY s.name`,
-        params,
-    );
+    const where = `FROM subjects s WHERE ${access}${search}${id !== undefined ? " AND s.id = ?" : ""}`;
+    const select = `SELECT s.id, s.name, s.code, s.term, s.created_at, s.updated_at
+         ${where} ORDER BY s.name`;
+    if (pagination) {
+        return paginateQuery(pool, select, `SELECT COUNT(*) AS total ${where}`, params, pagination)
+            .then(({ rows, total }) => [{ rows, total }]);
+    }
+    return pool.execute(select, params);
 };
 
 const createSubject = (name, code, term) =>

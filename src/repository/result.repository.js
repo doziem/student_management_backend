@@ -1,4 +1,5 @@
 const { pool } = require("../config/db");
+const { paginateQuery } = require("./pagination");
 
 const RESULT_COLUMNS = `
     id, enrollment_id, subject_id, term, exam_type,
@@ -11,24 +12,27 @@ const getResults = () =>
 const getResultById = (id) =>
     pool.execute(`SELECT ${RESULT_COLUMNS} FROM results WHERE id = ?`, [id]);
 
-const getResultOptions = (teacherId) =>
-    pool.execute(
-        `SELECT e.id AS enrollment_id, c.id AS class_id, c.name AS class_name, c.academic_year,
-                s.id AS subject_id, s.name AS subject_name, s.code AS subject_code, cs.term,
-                st.first_name AS student_first_name, st.last_name AS student_last_name,
-                st.admission_no
-         FROM class_subjects cs
+const getResultOptions = (teacherId, pagination) => {
+    const where = `FROM class_subjects cs
          JOIN classes c ON c.id = cs.class_id
          JOIN subjects s ON s.id = cs.subject_id
          JOIN enrollments e ON e.class_id = cs.class_id
          JOIN students st ON st.id = e.student_id
-         WHERE cs.teacher_id = ?
-         ORDER BY c.academic_year DESC, c.name, FIELD(cs.term, 'first', 'second', 'third'),
-                  s.name, st.last_name, st.first_name, e.id`,
-        [teacherId],
-    );
+         WHERE cs.teacher_id = ?`;
+    const select = `SELECT e.id AS enrollment_id, c.id AS class_id, c.name AS class_name, c.academic_year,
+                s.id AS subject_id, s.name AS subject_name, s.code AS subject_code, cs.term,
+                st.first_name AS student_first_name, st.last_name AS student_last_name,
+                st.admission_no
+         ${where} ORDER BY c.academic_year DESC, c.name, FIELD(cs.term, 'first', 'second', 'third'),
+                  s.name, st.last_name, st.first_name, e.id`;
+    if (pagination) {
+        return paginateQuery(pool, select, `SELECT COUNT(*) AS total ${where}`, [teacherId], pagination)
+            .then(({ rows, total }) => [{ rows, total }]);
+    }
+    return pool.execute(select, [teacherId]);
+};
 
-const getVisibleResults = (user, id, searchPattern) => {
+const getVisibleResults = (user, id, searchPattern, pagination) => {
     const params = [];
     let access;
     if (user.role === "admin") {
@@ -53,18 +57,20 @@ const getVisibleResults = (user, id, searchPattern) => {
             OR CAST(r.score AS CHAR) LIKE ? ESCAPE '!')`;
     if (searchPattern !== undefined) params.push(...Array(9).fill(searchPattern));
     if (id !== undefined) params.push(id);
-    return pool.execute(
-        `SELECT r.id, r.enrollment_id, r.subject_id, r.term, r.exam_type, r.score,
+    const fromWhere = `FROM results r JOIN enrollments e ON e.id = r.enrollment_id
+         JOIN subjects s ON s.id = r.subject_id JOIN classes c ON c.id = e.class_id
+         JOIN students st ON st.id = e.student_id
+         WHERE ${access}${search}${id !== undefined ? " AND r.id = ?" : ""}`;
+    const select = `SELECT r.id, r.enrollment_id, r.subject_id, r.term, r.exam_type, r.score,
                 r.max_score, r.remarks, r.recorded_by, r.created_at, r.updated_at,
                 s.name AS subject_name, c.name AS class_name, c.academic_year,
                 st.first_name AS student_first_name, st.last_name AS student_last_name
-         FROM results r JOIN enrollments e ON e.id = r.enrollment_id
-         JOIN subjects s ON s.id = r.subject_id JOIN classes c ON c.id = e.class_id
-         JOIN students st ON st.id = e.student_id
-         WHERE ${access}${search}${id !== undefined ? " AND r.id = ?" : ""}
-         ORDER BY r.created_at DESC`,
-        params,
-    );
+         ${fromWhere} ORDER BY r.created_at DESC, r.id DESC`;
+    if (pagination) {
+        return paginateQuery(pool, select, `SELECT COUNT(*) AS total ${fromWhere}`, params, pagination)
+            .then(({ rows, total }) => [{ rows, total }]);
+    }
+    return pool.execute(select, params);
 };
 
 const createTeacherResult = (values, teacherId) =>

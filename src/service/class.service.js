@@ -1,11 +1,18 @@
 const { AppError } = require("../util");
 const classRepository = require("../repository/class.repository");
 const { getSearchPattern } = require("../util/search");
+const { getPagination, paginationMetadata } = require("../util/pagination");
 
 const getClasses = async (req) => {
     const searchPattern = getSearchPattern(req.query.search);
-    const [rows] = await classRepository.getVisibleClasses(req.user, undefined, searchPattern);
-    return rows;
+    const pagination = getPagination(req.query);
+    const [[result]] = await classRepository.getVisibleClasses(
+        req.user,
+        undefined,
+        searchPattern,
+        pagination,
+    );
+    return { rows: result.rows, pagination: paginationMetadata(pagination, result.total) };
 };
 
 const getClass = async (req) => {
@@ -80,8 +87,9 @@ const deleteClass = async (req) => {
 
 const getClassSubjects = async (req) => {
     const classData = await getClass(req);
-    const [rows] = await classRepository.getClassSubjects(classData.id);
-    return rows;
+    const pagination = getPagination(req.query);
+    const [[result]] = await classRepository.getClassSubjects(classData.id, pagination);
+    return { rows: result.rows, pagination: paginationMetadata(pagination, result.total) };
 };
 
 const assignSubject = async (req) => {

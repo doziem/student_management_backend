@@ -123,6 +123,11 @@ async function api(role, endpoint, options = {}) {
 }
 
 test("class reads are open to registered roles while other records remain role-scoped", { skip: !port }, async () => {
+  const classesPage = await api("admin", "/classes?page=2&limit=1");
+  assert.deepEqual(classesPage.body.classes.map((item) => item.id), [2]);
+  assert.deepEqual(classesPage.body.pagination, { page: 2, limit: 1, total: 2, totalPages: 2 });
+  assert.equal((await api("admin", "/classes?page=0")).status, 400);
+
   for (const [endpoint, key] of [["/classes", "classes"], ["/subjects", "subjects"], ["/results", "results"]]) {
     assert.deepEqual((await api("admin", endpoint)).body[key].map((item) => item.id).sort(), [1, 2]);
     if (endpoint === "/classes") {
@@ -142,6 +147,14 @@ test("class reads are open to registered roles while other records remain role-s
   assert.deepEqual((await api("admin", "/classes?search=A")).body.classes.map((item) => item.id), [1]);
   assert.deepEqual((await api("student", "/classes?search=B")).body.classes.map((item) => item.id), [2]);
   assert.deepEqual((await api("teacher", "/classes?search=B")).body.classes.map((item) => item.id), [2]);
+  const subjectsPage = await api("admin", "/subjects?page=2&limit=1");
+  assert.deepEqual(subjectsPage.body.subjects.map((item) => item.id), [1]);
+  assert.equal(subjectsPage.body.pagination.total, 2);
+  const resultsPage = await api("admin", "/results?page=1&limit=1");
+  assert.equal(resultsPage.body.results.length, 1);
+  assert.equal(resultsPage.body.pagination.limit, 1);
+  assert.equal(resultsPage.body.pagination.total, 2);
+  assert.equal((await api("admin", "/subjects?limit=101")).status, 400);
   assert.deepEqual((await api("admin", "/subjects?search=MTH")).body.subjects.map((item) => item.id), [1]);
   assert.deepEqual((await api("student", "/subjects?search=Math")).body.subjects, []);
   assert.ok((await api("teacher2", "/subjects?search=ART")).body.subjects.some((item) => item.id === 2));
@@ -173,6 +186,12 @@ test("only admins can list teachers and assign subjects to classes", { skip: !po
   const teachers = await api("admin", "/teachers");
   assert.equal(teachers.status, 200);
   assert.deepEqual(teachers.body.teachers.map((teacher) => teacher.id), [1, 2]);
+  const teacherPage = await api("admin", "/teachers?page=2&limit=1");
+  assert.deepEqual(teacherPage.body.teachers.map((teacher) => teacher.id), [2]);
+  assert.equal(teacherPage.body.pagination.total, 2);
+  const studentsPage = await api("admin", "/students?page=2&limit=1");
+  assert.deepEqual(studentsPage.body.students.map((student) => student.id), [2]);
+  assert.equal(studentsPage.body.pagination.total, 2);
   assert.equal((await api("student", "/teachers")).status, 403);
   assert.equal((await api("teacher", "/teachers")).status, 403);
   const studentClasses = await api("student", "/classes");
@@ -184,6 +203,9 @@ test("only admins can list teachers and assign subjects to classes", { skip: !po
   ));
   assert.equal((await api("student", "/classes/2/subjects")).status, 200);
   assert.equal((await api("teacher", "/classes/2/subjects")).status, 200);
+  const assignmentPage = await api("student", "/classes/1/subjects?page=1&limit=1");
+  assert.equal(assignmentPage.body.assignments.length, 1);
+  assert.equal(assignmentPage.body.pagination.total, 3);
   const options = { method: "PUT", body: JSON.stringify({ teacher_id: 2, term: "first" }) };
   assert.equal((await api("teacher", "/classes/1/subjects/1", options)).status, 403);
   assert.equal((await api("admin", "/classes/1/subjects/1", options)).status, 204);
@@ -228,6 +250,9 @@ test("students and admins enroll students in classes and individual subjects wit
   assert.deepEqual(concurrent.map((r) => r.status).sort(), [201, 409]);
   const created = concurrent.find((r) => r.status === 201).body.enrollment;
   assert.equal((await api("admin", "/students/3/enrollments", post({ class_id: 3 }))).status, 201);
+  const enrollmentPage = await api("student3", "/students/3/enrollments?page=2&limit=1");
+  assert.equal(enrollmentPage.body.enrollments.length, 1);
+  assert.equal(enrollmentPage.body.pagination.total, 2);
   assert.equal((await api("admin", "/classes/3", {
     method: "PUT", body: JSON.stringify({ name: "C", academic_year: "2025/2026", form_teacher_id: null }),
   })).status, 409);
@@ -240,6 +265,9 @@ test("students and admins enroll students in classes and individual subjects wit
   assert.ok((await api("student3", availableEndpoint)).body.subjects.some(
     (subject) => subject.subject_id === subjectId && subject.term === "first",
   ));
+  const availablePage = await api("student3", `${availableEndpoint}?page=2&limit=1`);
+  assert.equal(availablePage.body.subjects.length, 1);
+  assert.equal(availablePage.body.pagination.total, 3);
   assert.equal((await api("student", endpoint)).status, 403);
   assert.equal((await api("admin", "/results", post(result))).status, 403);
   assert.equal((await api("teacher2", "/results", post(result))).status, 404);
@@ -257,6 +285,9 @@ test("students and admins enroll students in classes and individual subjects wit
   assert.ok((await api("student3", endpoint)).body.subjects.some(
     (subject) => subject.subject_id === subjectId && subject.term === "first",
   ));
+  const enrolledSubjectPage = await api("student3", `${endpoint}?page=1&limit=1`);
+  assert.equal(enrolledSubjectPage.body.subjects.length, 1);
+  assert.equal(enrolledSubjectPage.body.pagination.total, 1);
   assert.ok(!(await api("student3", availableEndpoint)).body.subjects.some(
     (subject) => subject.subject_id === subjectId && subject.term === "first",
   ));
@@ -266,6 +297,9 @@ test("students and admins enroll students in classes and individual subjects wit
   assert.equal((await api("admin", "/results/options")).status, 403);
   const options = (await api("teacher2", "/results/options")).body.options;
   assert.ok(options.some((item) => item.enrollment_id === created.id && item.subject_id === subjectId && item.term === "first"));
+  const optionsPage = await api("teacher2", "/results/options?page=1&limit=1");
+  assert.equal(optionsPage.body.options.length, 1);
+  assert.equal(optionsPage.body.pagination.limit, 1);
   const otherTeacherOptions = (await api("teacher", "/results/options")).body.options;
   assert.ok(!otherTeacherOptions.some((item) => item.enrollment_id === created.id && item.subject_id === subjectId && item.term === "first"));
   assert.equal((await api("teacher2", "/results", post(result))).status, 409);

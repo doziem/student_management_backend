@@ -1,4 +1,14 @@
-Summary of the project
+# Student Management Backend
+
+Express and MySQL/TiDB backend for student, teacher, class, subject, enrollment,
+and result management.
+
+See the [comprehensive project guide](docs/PROJECT_GUIDE.md) for setup,
+configuration, architecture, database model, authorization rules, and the
+complete HTTP API reference, including pagination parameters and response
+metadata for collection endpoints. List endpoints accept `page` (default 1)
+and `limit` (default 20, maximum 100) and return a `pagination` object with
+`page`, `limit`, `total`, and `totalPages`.
 
 ## MySQL
 

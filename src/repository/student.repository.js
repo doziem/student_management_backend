@@ -1,5 +1,6 @@
 const { pool, withTransaction } = require("../config/db");
 const { AppError } = require("../util");
+const { paginateQuery } = require("./pagination");
 
 const SELECT_STUDENT = `
   SELECT s.id, s.user_id, s.admission_no, s.first_name, s.last_name, s.gender, s.date_of_birth,
@@ -46,15 +47,67 @@ const insertStudentWithUser = async ({
     return student.insertId;
   });
 
-const getStudents = () =>
-  pool.execute(`SELECT s.id, s.admission_no, s.first_name, s.last_name
-    FROM students s JOIN users u ON u.id = s.user_id
-    WHERE u.is_active = 1 ORDER BY s.last_name, s.first_name, s.id`);
+const getStudents = (pagination) => {
+  const where = `FROM students s JOIN users u ON u.id = s.user_id
+    WHERE u.is_active = 1`;
+  const select = `SELECT s.id, s.admission_no, s.first_name, s.last_name
+    ${where} ORDER BY s.last_name, s.first_name, s.id`;
+  if (pagination) {
+    return paginateQuery(pool, select, `SELECT COUNT(*) AS total ${where}`, [], pagination)
+      .then(({ rows, total }) => [{ rows, total }]);
+  }
+  return pool.execute(select);
+};
 
-const getEnrollments = (studentId) =>
-  pool.execute(`SELECT e.id, e.student_id, e.class_id, e.status, c.name AS class_name, c.academic_year
-    FROM enrollments e JOIN classes c ON c.id = e.class_id
-    WHERE e.student_id = ? ORDER BY c.academic_year DESC, c.name`, [studentId]);
+const getEnrollments = (studentId, pagination) => {
+  const where = `FROM enrollments e JOIN classes c ON c.id = e.class_id
+    WHERE e.student_id = ?`;
+  const select = `SELECT e.id, e.student_id, e.class_id, e.status, c.name AS class_name, c.academic_year
+    ${where} ORDER BY c.academic_year DESC, c.name, e.id`;
+  if (pagination) {
+    return paginateQuery(pool, select, `SELECT COUNT(*) AS total ${where}`, [studentId], pagination)
+      .then(({ rows, total }) => [{ rows, total }]);
+  }
+  return pool.execute(select, [studentId]);
+};
+
+const getEnrollment = (studentId, enrollmentId) =>
+  pool.execute("SELECT id, class_id, status FROM enrollments WHERE id = ? AND student_id = ?", [enrollmentId, studentId]);
+
+const getStudentSubjects = (enrollmentId, pagination) => {
+  const where = `FROM student_subjects ss JOIN subjects s ON s.id = ss.subject_id
+    WHERE ss.enrollment_id = ?`;
+  const select = `SELECT ss.subject_id, ss.term, s.name AS subject_name, s.code AS subject_code
+    ${where} ORDER BY FIELD(ss.term, 'first', 'second', 'third'), s.name, ss.subject_id`;
+  if (pagination) {
+    return paginateQuery(pool, select, `SELECT COUNT(*) AS total ${where}`, [enrollmentId], pagination)
+      .then(({ rows, total }) => [{ rows, total }]);
+  }
+  return pool.execute(select, [enrollmentId]);
+};
+
+const getAvailableSubjects = (studentId, enrollmentId, pagination) => {
+  const where = `FROM enrollments e
+    JOIN class_subjects cs ON cs.class_id = e.class_id
+    JOIN subjects s ON s.id = cs.subject_id
+    WHERE e.id = ? AND e.student_id = ? AND e.status = 'active'
+      AND NOT EXISTS (
+        SELECT 1 FROM student_subjects ss
+        WHERE ss.enrollment_id = e.id AND ss.subject_id = cs.subject_id AND ss.term = cs.term
+      )`;
+  const select = `SELECT cs.subject_id, cs.term, s.name AS subject_name, s.code AS subject_code
+    ${where} ORDER BY FIELD(cs.term, 'first', 'second', 'third'), s.name, cs.subject_id`;
+  if (pagination) {
+    return paginateQuery(
+      pool,
+      select,
+      `SELECT COUNT(*) AS total ${where}`,
+      [enrollmentId, studentId],
+      pagination,
+    ).then(({ rows, total }) => [{ rows, total }]);
+  }
+  return pool.execute(select, [enrollmentId, studentId]);
+};
 
 const enrollStudent = (studentId, classId) => withTransaction(async (conn) => {
   const [classes] = await conn.execute("SELECT id, academic_year FROM classes WHERE id = ? FOR UPDATE", [classId]);
@@ -69,26 +122,6 @@ const enrollStudent = (studentId, classId) => withTransaction(async (conn) => {
   if (active.length) throw new AppError("Student already has an active class for this academic year", 409);
   return conn.execute("INSERT INTO enrollments (student_id, class_id) VALUES (?, ?)", [studentId, classId]);
 });
-
-const getEnrollment = (studentId, enrollmentId) =>
-  pool.execute("SELECT id, class_id, status FROM enrollments WHERE id = ? AND student_id = ?", [enrollmentId, studentId]);
-
-const getStudentSubjects = (enrollmentId) =>
-  pool.execute(`SELECT ss.subject_id, ss.term, s.name AS subject_name, s.code AS subject_code
-    FROM student_subjects ss JOIN subjects s ON s.id = ss.subject_id
-    WHERE ss.enrollment_id = ? ORDER BY FIELD(ss.term, 'first', 'second', 'third'), s.name`, [enrollmentId]);
-
-const getAvailableSubjects = (studentId, enrollmentId) =>
-  pool.execute(`SELECT cs.subject_id, cs.term, s.name AS subject_name, s.code AS subject_code
-    FROM enrollments e
-    JOIN class_subjects cs ON cs.class_id = e.class_id
-    JOIN subjects s ON s.id = cs.subject_id
-    WHERE e.id = ? AND e.student_id = ? AND e.status = 'active'
-      AND NOT EXISTS (
-        SELECT 1 FROM student_subjects ss
-        WHERE ss.enrollment_id = e.id AND ss.subject_id = cs.subject_id AND ss.term = cs.term
-      )
-    ORDER BY FIELD(cs.term, 'first', 'second', 'third'), s.name`, [enrollmentId, studentId]);
 
 const enrollSubject = (studentId, enrollmentId, subjectId, term) =>
   pool.execute(`INSERT INTO student_subjects (enrollment_id, subject_id, term)

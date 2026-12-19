@@ -1,6 +1,7 @@
 const { AppError } = require("../util");
 const subjectRepository = require("../repository/subject.repository");
 const { getSearchPattern } = require("../util/search");
+const { getPagination, paginationMetadata } = require("../util/pagination");
 
 const getSubjects = async (req) => {
     const { term } = req.query;
@@ -8,8 +9,15 @@ const getSubjects = async (req) => {
         throw new AppError("Invalid term", 400);
     }
     const searchPattern = getSearchPattern(req.query.search);
-    const [rows] = await subjectRepository.getVisibleSubjects(req.user, undefined, term, searchPattern);
-    return rows;
+    const pagination = getPagination(req.query);
+    const [[result]] = await subjectRepository.getVisibleSubjects(
+        req.user,
+        undefined,
+        term,
+        searchPattern,
+        pagination,
+    );
+    return { rows: result.rows, pagination: paginationMetadata(pagination, result.total) };
 };
 
 const getSubject = async (req) => {

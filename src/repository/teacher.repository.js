@@ -1,4 +1,5 @@
 const { pool, withTransaction } = require("../config/db");
+const { paginateQuery } = require("./pagination");
 
 const SELECT_TEACHER = `
   SELECT t.id, t.user_id, t.staff_no, t.first_name, t.last_name, t.phone, t.qualification,
@@ -31,12 +32,17 @@ const insertTeacherWithUser = ({
 const getTeacherById = (id) =>
   pool.execute(`${SELECT_TEACHER} WHERE t.id = ?`, [id]);
 
-const getTeachers = () =>
-  pool.execute(
-    `SELECT t.id, t.staff_no, t.first_name, t.last_name
-     FROM teachers t JOIN users u ON u.id = t.user_id
-     WHERE u.is_active = 1 ORDER BY t.last_name, t.first_name, t.id`,
-  );
+const getTeachers = (pagination) => {
+  const where = `FROM teachers t JOIN users u ON u.id = t.user_id
+     WHERE u.is_active = 1`;
+  const select = `SELECT t.id, t.staff_no, t.first_name, t.last_name
+     ${where} ORDER BY t.last_name, t.first_name, t.id`;
+  if (pagination) {
+    return paginateQuery(pool, select, `SELECT COUNT(*) AS total ${where}`, [], pagination)
+      .then(({ rows, total }) => [{ rows, total }]);
+  }
+  return pool.execute(select);
+};
 
 module.exports = {
   SELECT_TEACHER,

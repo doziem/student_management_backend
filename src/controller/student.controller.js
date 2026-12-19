@@ -18,11 +18,22 @@ const enrollStudent = async (req, res) => {
   res.status(201).json({ enrollment });
 };
 
-const getStudents = async (req, res) => res.json({ students: await getStudentsService(req) });
-const getEnrollments = async (req, res) => res.json({ enrollments: await getEnrollmentsService(req) });
-const getStudentSubjects = async (req, res) => res.json({ subjects: await getStudentSubjectsService(req) });
-const getAvailableSubjects = async (req, res) =>
-  res.json({ subjects: await getAvailableSubjectsService(req) });
+const getStudents = async (req, res) => {
+  const { rows: students, pagination } = await getStudentsService(req);
+  res.json({ students, pagination });
+};
+const getEnrollments = async (req, res) => {
+  const { rows: enrollments, pagination } = await getEnrollmentsService(req);
+  res.json({ enrollments, pagination });
+};
+const getStudentSubjects = async (req, res) => {
+  const { rows: subjects, pagination } = await getStudentSubjectsService(req);
+  res.json({ subjects, pagination });
+};
+const getAvailableSubjects = async (req, res) => {
+  const { rows: subjects, pagination } = await getAvailableSubjectsService(req);
+  res.json({ subjects, pagination });
+};
 const enrollSubject = async (req, res) => {
   await enrollSubjectService(req);
   res.status(204).end();
