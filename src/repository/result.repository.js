@@ -21,7 +21,6 @@ const getResultOptions = (teacherId) =>
          JOIN classes c ON c.id = cs.class_id
          JOIN subjects s ON s.id = cs.subject_id
          JOIN enrollments e ON e.class_id = cs.class_id
-         JOIN student_subjects ss ON ss.enrollment_id = e.id AND ss.subject_id = cs.subject_id AND ss.term = cs.term
          JOIN students st ON st.id = e.student_id
          WHERE cs.teacher_id = ?
          ORDER BY c.academic_year DESC, c.name, FIELD(cs.term, 'first', 'second', 'third'),
@@ -73,7 +72,6 @@ const createTeacherResult = (values, teacherId) =>
         `INSERT INTO results (enrollment_id, subject_id, term, exam_type, score, max_score, remarks, recorded_by)
          SELECT e.id, cs.subject_id, ?, ?, ?, ?, ?, ?
          FROM enrollments e JOIN class_subjects cs ON cs.class_id = e.class_id
-         JOIN student_subjects ss ON ss.enrollment_id = e.id AND ss.subject_id = cs.subject_id AND ss.term = cs.term
          WHERE e.id = ? AND cs.subject_id = ? AND cs.term = ? AND cs.teacher_id = ?`,
         [values.term, values.examType, values.score, values.maxScore, values.remarks,
             values.recordedBy, values.enrollmentId, values.subjectId, values.term, teacherId],
@@ -89,8 +87,6 @@ const updateTeacherResult = (id, values, teacherId) =>
          JOIN enrollments target ON target.id = ?
          JOIN class_subjects target_assignment ON target_assignment.class_id = target.class_id
              AND target_assignment.subject_id = ? AND target_assignment.term = ? AND target_assignment.teacher_id = ?
-         JOIN student_subjects target_subject ON target_subject.enrollment_id = target.id
-             AND target_subject.subject_id = target_assignment.subject_id AND target_subject.term = target_assignment.term
          SET r.enrollment_id = ?, r.subject_id = ?, r.term = ?, r.exam_type = ?,
              r.score = ?, r.max_score = ?, r.remarks = ?, r.recorded_by = ?
          WHERE r.id = ?`,

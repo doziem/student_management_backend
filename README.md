@@ -134,9 +134,12 @@ while it has active enrollments.
 
 Students see only individually enrolled subjects. The migration preserves
 existing access by enrolling students in their existing class assignments and
-any subjects and terms represented by historical results. `GET /results/options` lists enrolled students and class-subject-term choices
-for the authenticated teacher. New or updated results require the student to be
-enrolled in the subject and term. Existing conflicting active
+any subjects and terms represented by historical results. Class-subject-term
+assignments define which students in a class are eligible for a teacher's
+assessment; they do not depend on each student's separate subject selection.
+`GET /results/options` lists class-enrolled students and their assigned
+class-subject-term choices for the authenticated teacher. Each result records
+one student's score for one assigned subject and term. Existing conflicting active
 class enrollments are not altered; resolve them before adding another class for
 the same student and year.
 

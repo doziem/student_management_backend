@@ -245,6 +245,13 @@ test("students and admins enroll students in classes and individual subjects wit
   assert.equal((await api("teacher2", "/results", post(result))).status, 404);
   assert.equal((await api("admin", endpoint, post({ subject_id: subjectId === 1 ? 2 : 1, term: "first" }))).status, 404);
   assert.equal((await api("admin", `/students/2/enrollments/${created.id}/subjects`, post({ subject_id: subjectId, term: "first" }))).status, 404);
+  const optionsBeforeSubjectChoice = (await api("teacher2", "/results/options")).body.options;
+  assert.ok(optionsBeforeSubjectChoice.some(
+    (item) => item.enrollment_id === created.id && item.subject_id === subjectId && item.term === "first",
+  ));
+  const saved = await api("teacher2", "/results", post(result));
+  assert.equal(saved.status, 201);
+  assert.equal((await api("student3", `/results/${saved.body.result.id}`)).status, 200);
   assert.equal((await api("student3", endpoint, post({ subject_id: subjectId, term: "first" }))).status, 204);
   assert.equal((await api("admin", endpoint, post({ subject_id: subjectId, term: "first" }))).status, 409);
   assert.ok((await api("student3", endpoint)).body.subjects.some(
@@ -261,9 +268,7 @@ test("students and admins enroll students in classes and individual subjects wit
   assert.ok(options.some((item) => item.enrollment_id === created.id && item.subject_id === subjectId && item.term === "first"));
   const otherTeacherOptions = (await api("teacher", "/results/options")).body.options;
   assert.ok(!otherTeacherOptions.some((item) => item.enrollment_id === created.id && item.subject_id === subjectId && item.term === "first"));
-  const saved = await api("teacher2", "/results", post(result));
-  assert.equal(saved.status, 201);
-  assert.equal((await api("student3", `/results/${saved.body.result.id}`)).status, 200);
+  assert.equal((await api("teacher2", "/results", post(result))).status, 409);
   const update = { method: "PUT", body: JSON.stringify({ ...result, score: 75, recorded_by: 1 }) };
   assert.equal((await api("admin", `/results/${saved.body.result.id}`, update)).status, 403);
   assert.equal((await api("student3", `/results/${saved.body.result.id}`, update)).status, 403);
