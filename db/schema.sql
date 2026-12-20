@@ -99,22 +99,27 @@ CREATE TABLE IF NOT EXISTS student_subjects (
   CONSTRAINT fk_ss_subject FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- One score per student, subject, term and exam type.
+-- One combined assessment record per student, subject and term.
 CREATE TABLE IF NOT EXISTS results (
   id            INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   enrollment_id INT UNSIGNED NOT NULL,
   subject_id    INT UNSIGNED NOT NULL,
   term          ENUM('first','second','third') NOT NULL,
-  exam_type     ENUM('assignment','test','exam') NOT NULL,
-  score         DECIMAL(5,2) NOT NULL,
-  max_score     DECIMAL(5,2) NOT NULL DEFAULT 100.00,
+  assignment_score DECIMAL(5,2) NOT NULL DEFAULT 0.00,
+  test_score       DECIMAL(5,2) NOT NULL DEFAULT 0.00,
+  exam_score       DECIMAL(5,2) NOT NULL DEFAULT 0.00,
+  total_score      DECIMAL(5,2) NOT NULL DEFAULT 0.00,
+  grade            ENUM('A','B','C','D','E','F') NULL,
   remarks       VARCHAR(255) NULL,
   recorded_by   INT UNSIGNED NULL,
   created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  UNIQUE KEY uq_result (enrollment_id, subject_id, term, exam_type),
+  UNIQUE KEY uq_result (enrollment_id, subject_id, term),
   INDEX idx_results_subject (subject_id),
-  CONSTRAINT chk_score CHECK (max_score > 0 AND score >= 0 AND score <= max_score),
+  CONSTRAINT chk_assignment_score CHECK (assignment_score >= 0 AND assignment_score <= 20),
+  CONSTRAINT chk_test_score CHECK (test_score >= 0 AND test_score <= 20),
+  CONSTRAINT chk_exam_score CHECK (exam_score >= 0 AND exam_score <= 60),
+  CONSTRAINT chk_total_score CHECK (total_score >= 0 AND total_score <= 100),
   CONSTRAINT fk_res_enrollment FOREIGN KEY (enrollment_id) REFERENCES enrollments(id) ON DELETE CASCADE,
   CONSTRAINT fk_res_subject    FOREIGN KEY (subject_id)    REFERENCES subjects(id)    ON DELETE CASCADE,
   CONSTRAINT fk_res_user       FOREIGN KEY (recorded_by)   REFERENCES users(id)       ON DELETE SET NULL

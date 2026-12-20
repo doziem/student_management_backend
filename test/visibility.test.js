@@ -66,6 +66,7 @@ before(async () => {
       "012_add_subject_term.sql",
       "013_create_student_subjects.sql",
       "014_preserve_student_subjects.sql",
+      "015_combine_result_components.sql",
     ]) {
       await setup.query(fs.readFileSync(path.join(migrations, name), "utf8"));
     }
@@ -166,7 +167,7 @@ test("class reads are open to registered roles while other records remain role-s
 });
 
 test("teachers cannot create or change results outside their assignments", { skip: !port }, async () => {
-  const body = { enrollment_id: 2, subject_id: 2, term: "second", exam_type: "test", score: 50, max_score: 100 };
+  const body = { enrollment_id: 2, subject_id: 2, term: "second", assignment_score: 10, test_score: 10, exam_score: 30 };
   assert.equal((await api("teacher", "/results", { method: "POST", body: JSON.stringify(body) })).status, 404);
   assert.equal((await api("teacher", "/results/2", { method: "PUT", body: JSON.stringify(body) })).status, 404);
   assert.equal((await api("teacher", "/results/1", { method: "PUT", body: JSON.stringify(body) })).status, 404);
@@ -176,9 +177,9 @@ test("teachers cannot create or change results outside their assignments", { ski
   const created = await api("teacher", "/results", { method: "POST", body: JSON.stringify(body) });
   assert.equal(created.status, 201);
   assert.equal(created.body.result.recorded_by, 4);
-  const updated = await api("teacher", `/results/${created.body.result.id}`, { method: "PUT", body: JSON.stringify({ ...body, score: 75 }) });
+  const updated = await api("teacher", `/results/${created.body.result.id}`, { method: "PUT", body: JSON.stringify({ ...body, exam_score: 45 }) });
   assert.equal(updated.status, 200);
-  assert.equal(updated.body.result.score, 75);
+  assert.equal(updated.body.result.total_score, 65);
   assert.equal((await api("student", "/results", { method: "POST", body: JSON.stringify(body) })).status, 403);
 });
 
@@ -225,7 +226,7 @@ test("term filters and teacher result permissions follow each term's assignment"
   assert.equal((await api("student", "/subjects?term=invalid")).status, 400);
   assert.equal((await api("teacher", "/results/1")).status, 404);
   assert.equal((await api("teacher2", "/results/1")).status, 200);
-  const body = { enrollment_id: 1, subject_id: 1, term: "first", exam_type: "test", score: 50, max_score: 100 };
+  const body = { enrollment_id: 1, subject_id: 1, term: "first", assignment_score: 10, test_score: 10, exam_score: 30 };
   assert.equal((await api("teacher", "/results", { method: "POST", body: JSON.stringify(body) })).status, 404);
   assert.equal((await api("teacher2", "/results", { method: "POST", body: JSON.stringify(body) })).status, 201);
   assert.equal((await api("teacher2", "/results/1", {
@@ -260,7 +261,7 @@ test("students and admins enroll students in classes and individual subjects wit
   const subjectId = created.class_id === 1 ? 1 : 2;
   const endpoint = `/students/3/enrollments/${created.id}/subjects`;
   const availableEndpoint = `/students/3/enrollments/${created.id}/available-subjects`;
-  const result = { enrollment_id: created.id, subject_id: subjectId, term: "first", exam_type: "test", score: 50, max_score: 100 };
+  const result = { enrollment_id: created.id, subject_id: subjectId, term: "first", assignment_score: 10, test_score: 10, exam_score: 30 };
   assert.deepEqual((await api("student3", endpoint)).body.subjects, []);
   assert.ok((await api("student3", availableEndpoint)).body.subjects.some(
     (subject) => subject.subject_id === subjectId && subject.term === "first",
@@ -269,7 +270,7 @@ test("students and admins enroll students in classes and individual subjects wit
   assert.equal(availablePage.body.subjects.length, 1);
   assert.equal(availablePage.body.pagination.total, 3);
   assert.equal((await api("student", endpoint)).status, 403);
-  const adminCreated = await api("admin", "/results", post({ ...result, exam_type: "assignment" }));
+  const adminCreated = await api("admin", "/results", post({ ...result, assignment_score: 15 }));
   assert.equal(adminCreated.status, 201);
   assert.equal(adminCreated.body.result.recorded_by, 1);
   assert.equal((await api("teacher2", "/results", post(result))).status, 404);
@@ -308,17 +309,17 @@ test("students and admins enroll students in classes and individual subjects wit
   const otherTeacherOptions = (await api("teacher", "/results/options")).body.options;
   assert.ok(!otherTeacherOptions.some((item) => item.enrollment_id === created.id && item.subject_id === subjectId && item.term === "first"));
   assert.equal((await api("teacher2", "/results", post(result))).status, 409);
-  const update = { method: "PUT", body: JSON.stringify({ ...result, score: 75, recorded_by: 1 }) };
+  const update = { method: "PUT", body: JSON.stringify({ ...result, exam_score: 45, recorded_by: 1 }) };
   const adminUpdated = await api("admin", `/results/${saved.body.result.id}`, update);
   assert.equal(adminUpdated.status, 200);
   assert.equal(adminUpdated.body.result.recorded_by, 1);
-  assert.equal(adminUpdated.body.result.score, 75);
+  assert.equal(adminUpdated.body.result.total_score, 65);
   assert.equal((await api("student3", `/results/${saved.body.result.id}`, update)).status, 403);
   assert.equal((await api("teacher", `/results/${saved.body.result.id}`, update)).status, 404);
   const updated = await api("teacher2", `/results/${saved.body.result.id}`, update);
   assert.equal(updated.status, 200);
   assert.equal(updated.body.result.recorded_by, 5);
-  assert.equal(updated.body.result.score, 75);
+  assert.equal(updated.body.result.total_score, 65);
   assert.equal((await api("admin", `/results/${saved.body.result.id}`, { method: "DELETE" })).status, 204);
   assert.equal((await api("student3", `/results/${saved.body.result.id}`, { method: "DELETE" })).status, 403);
   assert.equal((await api("teacher", `/results/${saved.body.result.id}`, { method: "DELETE" })).status, 404);

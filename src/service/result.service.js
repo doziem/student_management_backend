@@ -3,6 +3,17 @@ const resultRepository = require("../repository/result.repository");
 const { getSearchPattern } = require("../util/search");
 const { getPagination, paginationMetadata } = require("../util/pagination");
 
+const calculateGrade = (totalScore) => {
+    if (totalScore >= 70) return "A";
+    if (totalScore >= 60) return "B";
+    if (totalScore >= 50) return "C";
+    if (totalScore >= 45) return "D";
+    if (totalScore >= 40) return "E";
+    return "F";
+};
+
+const roundScore = (score) => Math.round((Number(score) + Number.EPSILON) * 100) / 100;
+
 const getResults = async (req) => {
     const searchPattern = getSearchPattern(req.query.search);
     const pagination = getPagination(req.query);
@@ -40,12 +51,18 @@ const createResult = async (req) => {
             enrollmentId: req.body.enrollment_id,
             subjectId: req.body.subject_id,
             term: req.body.term,
-            examType: req.body.exam_type,
-            score: req.body.score,
-            maxScore: req.body.max_score,
+            assignmentScore: req.body.assignment_score ?? 0,
+            testScore: req.body.test_score ?? 0,
+            examScore: req.body.exam_score ?? 0,
+            totalScore: roundScore(
+                (req.body.assignment_score ?? 0)
+                + (req.body.test_score ?? 0)
+                + (req.body.exam_score ?? 0),
+            ),
             remarks: req.body.remarks ?? null,
             recordedBy: req.user.id,
         };
+        values.grade = calculateGrade(values.totalScore);
         const [created] = req.user.role === "admin"
             ? await resultRepository.createAdminResult(values)
             : await resultRepository.createTeacherResult(values, req.user.teacher_id);
@@ -55,7 +72,7 @@ const createResult = async (req) => {
         return rows[0];
     } catch (error) {
         if (error.code === "ER_DUP_ENTRY") {
-            throw new AppError("A result already exists for this enrollment, subject, term, and exam type", 409);
+            throw new AppError("A result already exists for this enrollment, subject, and term", 409);
         }
         if (error.code === "ER_NO_REFERENCED_ROW_2") {
             throw new AppError("Enrollment, subject, or recorded-by user was not found", 404);
@@ -75,12 +92,18 @@ const updateResult = async (req) => {
             enrollmentId: req.body.enrollment_id,
             subjectId: req.body.subject_id,
             term: req.body.term,
-            examType: req.body.exam_type,
-            score: req.body.score,
-            maxScore: req.body.max_score,
+            assignmentScore: req.body.assignment_score ?? 0,
+            testScore: req.body.test_score ?? 0,
+            examScore: req.body.exam_score ?? 0,
+            totalScore: roundScore(
+                (req.body.assignment_score ?? 0)
+                + (req.body.test_score ?? 0)
+                + (req.body.exam_score ?? 0),
+            ),
             remarks: req.body.remarks ?? null,
             recordedBy: req.user.id,
         };
+        values.grade = calculateGrade(values.totalScore);
         const [updated] = req.user.role === "admin"
             ? await resultRepository.updateAdminResult(id, values)
             : await resultRepository.updateTeacherResult(id, values, req.user.teacher_id);
@@ -91,7 +114,7 @@ const updateResult = async (req) => {
         return rows[0];
     } catch (error) {
         if (error.code === "ER_DUP_ENTRY") {
-            throw new AppError("A result already exists for this enrollment, subject, term, and exam type", 409);
+            throw new AppError("A result already exists for this enrollment, subject, and term", 409);
         }
         if (error.code === "ER_NO_REFERENCED_ROW_2") {
             throw new AppError("Enrollment, subject, or recorded-by user was not found", 404);
