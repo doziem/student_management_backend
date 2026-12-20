@@ -8,6 +8,63 @@ const { migrateClassSubjectTerm } = require("./tidbMigration009");
 
 const migrationsDirectory = path.join(__dirname, "migrations");
 
+const splitStatements = (sql) => {
+  const statements = [];
+  let start = 0;
+  let quote = null;
+  let lineComment = false;
+  let blockComment = false;
+
+  for (let index = 0; index < sql.length; index += 1) {
+    const char = sql[index];
+    const next = sql[index + 1];
+
+    if (lineComment) {
+      if (char === "\n") lineComment = false;
+      continue;
+    }
+    if (blockComment) {
+      if (char === "*" && next === "/") {
+        blockComment = false;
+        index += 1;
+      }
+      continue;
+    }
+    if (!quote && char === "-" && next === "-") {
+      lineComment = true;
+      index += 1;
+      continue;
+    }
+    if (!quote && char === "/" && next === "*") {
+      blockComment = true;
+      index += 1;
+      continue;
+    }
+    if (quote) {
+      if (char === "\\" ) {
+        index += 1;
+      } else if (char === quote) {
+        if (sql[index + 1] === quote) index += 1;
+        else quote = null;
+      }
+      continue;
+    }
+    if (char === "'" || char === '"' || char === "`") {
+      quote = char;
+      continue;
+    }
+    if (char === ";") {
+      const statement = sql.slice(start, index).trim();
+      if (statement) statements.push(statement);
+      start = index + 1;
+    }
+  }
+
+  const lastStatement = sql.slice(start).trim();
+  if (lastStatement) statements.push(lastStatement);
+  return statements;
+};
+
 async function migrate() {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -36,7 +93,9 @@ async function migrate() {
         path.join(migrationsDirectory, filename),
         "utf8",
       );
-      await pool.query(migrationSql);
+      for (const statement of splitStatements(migrationSql)) {
+        await pool.query(statement);
+      }
     }
     await pool.execute("INSERT INTO schema_migrations (filename) VALUES (?)", [
       filename,
