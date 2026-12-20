@@ -1,3 +1,5 @@
+CREATE INDEX idx_results_enrollment ON results (enrollment_id);
+
 ALTER TABLE results
   ADD COLUMN assignment_score DECIMAL(5,2) NOT NULL DEFAULT 0.00,
   ADD COLUMN test_score DECIMAL(5,2) NOT NULL DEFAULT 0.00,
@@ -50,3 +52,5 @@ SET grade = CASE
   WHEN total_score >= 40 THEN 'E'
   ELSE 'F'
 END;
+
+DROP INDEX idx_results_enrollment ON results;

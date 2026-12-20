@@ -5,6 +5,7 @@ const path = require("node:path");
 const { pool } = require("../src/config/db");
 const { databaseEnv } = require("../src/config/databaseEnv");
 const { migrateClassSubjectTerm } = require("./tidbMigration009");
+const { migrateCombinedResults } = require("./tidbMigration015");
 
 const migrationsDirectory = path.join(__dirname, "migrations");
 
@@ -86,8 +87,10 @@ async function migrate() {
   for (const filename of migrationFiles) {
     if (appliedMigrations.has(filename)) continue;
 
-    if (databaseEnv().provider === "tidb" && filename === "009_add_class_subject_term.sql") {
+    if (filename === "009_add_class_subject_term.sql" && databaseEnv().provider === "tidb") {
       await migrateClassSubjectTerm(pool);
+    } else if (filename === "015_combine_result_components.sql") {
+      await migrateCombinedResults(pool);
     } else {
       const migrationSql = await fs.readFile(
         path.join(migrationsDirectory, filename),
