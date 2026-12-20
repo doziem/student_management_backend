@@ -8,6 +8,8 @@ const resultSchema = z
         assignment_score: z.number().min(0).max(20).default(0),
         test_score: z.number().min(0).max(20).default(0),
         exam_score: z.number().min(0).max(60).default(0),
+        total_score: z.number().min(0).max(100).optional(),
+        grade: z.enum(['A', 'B', 'C', 'D', 'E', 'F']).optional(),
         remarks: z.string().trim().max(255).nullable().optional(),
         recorded_by: z.number().int().positive().nullable().optional(),
     })
