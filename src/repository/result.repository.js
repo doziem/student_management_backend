@@ -32,6 +32,25 @@ const getResultOptions = (teacherId, pagination) => {
     return pool.execute(select, [teacherId]);
 };
 
+const getAllResultOptions = (pagination) => {
+    const where = `FROM class_subjects cs
+         JOIN classes c ON c.id = cs.class_id
+         JOIN subjects s ON s.id = cs.subject_id
+         JOIN enrollments e ON e.class_id = cs.class_id
+         JOIN students st ON st.id = e.student_id`;
+    const select = `SELECT e.id AS enrollment_id, c.id AS class_id, c.name AS class_name, c.academic_year,
+                s.id AS subject_id, s.name AS subject_name, s.code AS subject_code, cs.term,
+                st.first_name AS student_first_name, st.last_name AS student_last_name,
+                st.admission_no
+         ${where} ORDER BY c.academic_year DESC, c.name, FIELD(cs.term, 'first', 'second', 'third'),
+                  s.name, st.last_name, st.first_name, e.id`;
+    if (pagination) {
+        return paginateQuery(pool, select, `SELECT COUNT(*) AS total ${where}`, [], pagination)
+            .then(({ rows, total }) => [{ rows, total }]);
+    }
+    return pool.execute(select);
+};
+
 const getVisibleResults = (user, id, searchPattern, pagination) => {
     const params = [];
     let access;
@@ -111,12 +130,43 @@ const deleteTeacherResult = (id, teacherId) =>
         [teacherId, id],
     );
 
+const createAdminResult = (values) =>
+    pool.execute(
+        `INSERT INTO results (enrollment_id, subject_id, term, exam_type, score, max_score, remarks, recorded_by)
+         SELECT e.id, cs.subject_id, ?, ?, ?, ?, ?, ?
+         FROM enrollments e JOIN class_subjects cs ON cs.class_id = e.class_id
+         WHERE e.id = ? AND cs.subject_id = ? AND cs.term = ?`,
+        [values.term, values.examType, values.score, values.maxScore, values.remarks,
+            values.recordedBy, values.enrollmentId, values.subjectId, values.term],
+    );
+
+const updateAdminResult = (id, values) =>
+    pool.execute(
+        `UPDATE results r
+         JOIN enrollments target ON target.id = ?
+         JOIN class_subjects target_assignment ON target_assignment.class_id = target.class_id
+             AND target_assignment.subject_id = ? AND target_assignment.term = ?
+         SET r.enrollment_id = ?, r.subject_id = ?, r.term = ?, r.exam_type = ?,
+             r.score = ?, r.max_score = ?, r.remarks = ?, r.recorded_by = ?
+         WHERE r.id = ?`,
+        [values.enrollmentId, values.subjectId, values.term,
+            values.enrollmentId, values.subjectId, values.term, values.examType,
+            values.score, values.maxScore, values.remarks, values.recordedBy, id],
+    );
+
+const deleteAdminResult = (id) =>
+    pool.execute("DELETE FROM results WHERE id = ?", [id]);
+
 module.exports = {
     getResults,
     getResultById,
     getResultOptions,
+    getAllResultOptions,
     getVisibleResults,
     createTeacherResult,
     updateTeacherResult,
     deleteTeacherResult,
+    createAdminResult,
+    updateAdminResult,
+    deleteAdminResult,
 };

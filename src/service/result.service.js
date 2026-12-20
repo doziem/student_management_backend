@@ -17,7 +17,9 @@ const getResults = async (req) => {
 
 const getResultOptions = async (req) => {
     const pagination = getPagination(req.query);
-    const [result] = await resultRepository.getResultOptions(req.user.teacher_id, pagination);
+    const [result] = req.user.role === "admin"
+        ? await resultRepository.getAllResultOptions(pagination)
+        : await resultRepository.getResultOptions(req.user.teacher_id, pagination);
     return { rows: result.rows, pagination: paginationMetadata(pagination, result.total) };
 };
 
@@ -44,7 +46,9 @@ const createResult = async (req) => {
             remarks: req.body.remarks ?? null,
             recordedBy: req.user.id,
         };
-        const [created] = await resultRepository.createTeacherResult(values, req.user.teacher_id);
+        const [created] = req.user.role === "admin"
+            ? await resultRepository.createAdminResult(values)
+            : await resultRepository.createTeacherResult(values, req.user.teacher_id);
         if (created.affectedRows === 0) throw new AppError("Enrollment or subject not found", 404);
         const [rows] = await resultRepository.getVisibleResults(req.user, created.insertId);
         if (!rows[0]) throw new AppError("Result not found", 404);
@@ -77,7 +81,9 @@ const updateResult = async (req) => {
             remarks: req.body.remarks ?? null,
             recordedBy: req.user.id,
         };
-        const [updated] = await resultRepository.updateTeacherResult(id, values, req.user.teacher_id);
+        const [updated] = req.user.role === "admin"
+            ? await resultRepository.updateAdminResult(id, values)
+            : await resultRepository.updateTeacherResult(id, values, req.user.teacher_id);
         if (updated.affectedRows === 0) throw new AppError("Result not found", 404);
 
         const [rows] = await resultRepository.getVisibleResults(req.user, id);
@@ -100,7 +106,9 @@ const deleteResult = async (req) => {
         throw new AppError("Invalid result ID", 400);
     }
 
-    const [deleted] = await resultRepository.deleteTeacherResult(id, req.user.teacher_id);
+    const [deleted] = req.user.role === "admin"
+        ? await resultRepository.deleteAdminResult(id)
+        : await resultRepository.deleteTeacherResult(id, req.user.teacher_id);
     if (deleted.affectedRows === 0) throw new AppError("Result not found", 404);
     return null;
 };

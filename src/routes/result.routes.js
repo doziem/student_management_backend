@@ -16,10 +16,10 @@ const router = Router();
 router.use(authenticate);
 
 router.get("/", authorize("admin", "teacher", "student"), getResults);
-router.get("/options", authorize("teacher"), getResultOptions);
+router.get("/options", authorize("admin", "teacher"), getResultOptions);
 router.get("/:id", authorize("admin", "teacher", "student"), getResult);
-router.post("/", authorize("teacher"), validateBody(resultSchema), createResult);
-router.put("/:id", authorize("teacher"), validateBody(resultSchema), updateResult);
-router.delete("/:id", authorize("teacher"), deleteResult);
+router.post("/", authorize("admin", "teacher"), validateBody(resultSchema), createResult);
+router.put("/:id", authorize("admin", "teacher"), validateBody(resultSchema), updateResult);
+router.delete("/:id", authorize("admin", "teacher"), deleteResult);
 
 module.exports = router;
